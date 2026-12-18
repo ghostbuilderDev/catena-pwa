@@ -1,3 +1,7 @@
+# 0.4.0 — PEC
+
+Refonte autour du schéma, dessin vectoriel, PDF local, affectations et rangs indépendants, copie figée, échanges, gestion des écarts, serveur privé de simulation et tests. Voir README.md.
+
 # Historique PEC
 
 ## V0.3.0 — Coordination et amélioration du fond

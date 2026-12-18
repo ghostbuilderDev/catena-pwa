@@ -9,3 +9,8 @@ __pycache__/
 *.xls
 *secret*
 *token*
+
+var/
+*.sqlite*
+*.pem
+acces.json
