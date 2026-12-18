@@ -35,6 +35,7 @@ const step = (s, kind, by = 'chef', i, extra = {}) =>
     {
       kind,
       text: 'Exercice',
+      vat: 'Observation simulée',
       id: i == null ? undefined : 'p' + i,
       photo: 'data:image/jpeg;base64,/9j/AAAA',
       ...extra,
@@ -42,7 +43,19 @@ const step = (s, kind, by = 'chef', i, extra = {}) =>
     by,
   );
 const initial = () => step(null, 'publish', 'chef', null, { plan });
-const ready = () => step(step(step(initial(), 'read', 'a'), 'read', 'b'), 'next');
+const start = () => step(step(step(initial(), 'read', 'a'), 'read', 'b'), 'next');
+function exchange(s, agent) {
+  if (!s.dispatches) return s;
+  const b = P.batches(s).find((b) => b.agent === agent);
+  const a = { agent, code: b.code, rank: b.rank };
+  const given = P.suggest(s, b.code),
+    received = String(s.version + 100);
+  s = step(s, 'sendDispatch', b.from, null, { ...a, given });
+  const seq = s.version;
+  s = step(s, 'receiveDispatch', b.to, null, { ...a, seq, echo: given, received });
+  return step(s, 'closeDispatch', b.from, null, { ...a, seq, checked: true, echo: received });
+}
+const ready = () => exchange(start(), 'a');
 test('Numéros uniques, lieux et profils obligatoires', () => {
   for (const patch of [
     { number: '2' },
@@ -101,12 +114,18 @@ test('Retour de message lié à son destinataire', () => {
   assert.equal(step(s, 'next').phase, 'pose');
 });
 test('Deux séquences indépendantes, clôture, aucune reprise implicite', () => {
-  let s = ready();
+  let s = start();
   for (const arr of [
     [1, 0, 2],
     [2, 1, 0],
   ]) {
-    for (const i of arr) s = step(step(s, 'declare', plan.points[i].agent, i), 'review', 'chef', i);
+    for (const i of arr) {
+      const by = plan.points[i].agent;
+      s = exchange(s, by);
+      s = step(step(s, 'declare', by, i), 'review', 'chef', i);
+      if (s.dispatches) assert.throws(() => step(s, 'next'));
+      s = exchange(s, by);
+    }
     s = step(step(s, 'next'), 'next');
   }
   assert.equal(s.phase, 'closed');
@@ -122,4 +141,58 @@ test('Deux signalements restent suspendus jusqu’au traitement de chacun', () =
   s = step(s, 'resolve');
   assert.equal(s.alert, null);
   assert.deepEqual(s.read, []);
+});
+const legacy = !P.dispatchTypes && require('../package.json').version === '0.4.1';
+test('Registre · destinataire, doubles numéros et désaccord', { skip: legacy }, () => {
+  let s = start();
+  const a = { agent: 'a', code: 'AP', rank: 1, given: '1' };
+  assert.throws(() => step(s, 'declare', 'a', 0));
+  assert.throws(() => step(s, 'sendDispatch', 'a', null, a));
+  assert.throws(() => step(s, 'sendDispatch', 'chef', null, { ...a, code: 'CP' }));
+  s = step(s, 'sendDispatch', 'chef', null, a);
+  const ret = { ...a, seq: s.version, echo: '1', received: '3' };
+  assert.throws(() => step(s, 'sendDispatch', 'chef', null, { ...a, agent: 'b' }));
+  assert.throws(() => step(s, 'receiveDispatch', 'b', null, ret));
+  assert.throws(() => step(s, 'receiveDispatch', 'a', null, { ...ret, echo: '2' }));
+  s = step(s, 'receiveDispatch', 'a', null, ret);
+  assert.throws(() => step(s, 'declare', 'a', 0));
+  assert.throws(() => step(s, 'closeDispatch', 'chef', null, { ...ret, checked: true }));
+  assert.throws(() => step(s, 'closeDispatch', 'a', null, { ...ret, checked: true, echo: '3' }));
+  s = step(s, 'dispute', 'chef', null, ret);
+  assert.ok(s.alert && s.dispatches[0].void);
+  assert.throws(() => step(s, 'sendDispatch', 'chef', null, { ...a, given: '2' }));
+  s = step(s, 'resolve');
+  assert.throws(() => step(s, 'sendDispatch', 'chef', null, { ...a, given: '2' }));
+  s = step(step(s, 'read', 'a'), 'read', 'b');
+  assert.equal(P.suggest(s, 'AP'), '2');
+  s = exchange(s, 'a');
+  assert.equal(s.dispatches.length, 2);
+  assert.throws(() => step(s, 'declare', 'a', 0, { vat: '' }));
+  assert.throws(() => step(s, 'sendDispatch', 'a', null, { ...a, code: 'CP', given: '21' }));
+});
+test('Registre · plusieurs repères, quatre sens et ordre des phases', { skip: legacy }, () => {
+  const p = structuredClone(plan);
+  p.points = p.points.slice(0, 2);
+  p.points[1].number = "X'";
+  p.points[1].agent = 'a';
+  p.points[1].retrait = 2;
+  let s = step(step(step(null, 'publish', 'chef', null, { plan: p }), 'read', 'a'), 'next');
+  for (let i = 0; i < 2; i++) {
+    s = exchange(s, 'a');
+    assert.deepEqual(s.dispatches.at(-1).ids, ['p0', 'p1']);
+    for (const id of [1, 0]) s = step(step(s, 'declare', 'a', id), 'review', 'chef', id);
+    assert.throws(() => step(s, 'next'));
+    s = exchange(s, 'a');
+    s = step(step(s, 'next'), 'next');
+  }
+  assert.deepEqual(
+    s.dispatches.map((d) => [d.code, d.given, d.from, d.to]),
+    [
+      ['AP', '1', 'chef', 'a'],
+      ['CP', '21', 'a', 'chef'],
+      ['AD', '41', 'chef', 'a'],
+      ['CD', '61', 'a', 'chef'],
+    ],
+  );
+  assert.equal(s.phase, 'closed');
 });
