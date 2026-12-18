@@ -261,7 +261,7 @@ function render() {
   $('connection').innerHTML = ico(key ? 'net' : 'pc') + (key ? (online ? 'Serveur' : 'Déconnecté') : 'Local');
   $('menu').innerHTML = ico('menu');
   $('heading').innerHTML =
-    `<div><div class="title"><h1>${esc(project.title)}</h1><span class="tag">${mode === 0 ? 'Brouillon' : 'Rév. ' + session.rev}</span>${mode === 0 ? icon('details', 'Modifier le dossier', 'edit') : ''}</div><div class="meta">${[project.line, project.limits, project.regime, project.ref].filter(Boolean).map(esc).join(' &nbsp; / &nbsp; ')}</div></div><div class="actions">${mode === 0 ? btn('new', 'Nouveau', 'plus') + btn('export', 'Exporter', 'out') + btn('publish', session && session.phase !== 'closed' ? 'Voir l’exercice' : 'Figer le plan', 'arrow', 'primary') : btn('report', 'Exporter', 'out') + btn('alert', 'Signaler un écart', 'warn', 'danger', session.phase === 'closed')}</div>`;
+    `<div><div class="title"><h1>${esc(project.title)}</h1><span class="tag">${mode === 0 ? 'Brouillon' : 'Rév. ' + session.rev}</span>${mode === 0 ? icon('details', 'Modifier le dossier', 'edit') : ''}</div><div class="meta">${[project.line, project.limits, project.regime, project.ref].filter(Boolean).map(esc).join(' &nbsp; / &nbsp; ')}</div></div><div class="actions">${mode === 0 ? btn('new', 'Nouveau', 'plus') + btn('export', 'Exporter', 'out') + btn('publish', session && session.phase !== 'closed' ? 'Voir l’exercice' : 'Figer le plan', 'arrow', 'primary') : btn('dispatchBook', 'Dépêches', 'log', 'primary') + btn('report', 'Exporter', 'out') + btn('alert', 'Signaler un écart', 'warn', 'danger', session.phase === 'closed')}</div>`;
   document.body.className = ['editor', 'coord', 'journal'][mode];
   $('left').innerHTML = mode === 0 ? palette() : teamPanel();
   $('tools').innerHTML =
@@ -293,7 +293,7 @@ function sequence() {
     qs = [...project.points].sort((a, b) => a[k] - b[k]);
   let last = 0;
   $('strip').innerHTML =
-    `<div class="row"><h2>Ordre de ${k}</h2>${mode === 0 ? btn('order', 'Organiser', 'edit', 'flat') : btn('mine', filter === 'all' ? 'Mes repères' : 'Tous les repères', '', 'flat', who === 'chef')}</div><div class="steps">${
+    `<div class="row"><h2>Ordre de ${k}</h2>${mode === 0 ? btn('dispatchBook', 'Dépêches', 'log', 'flat') + btn('order', 'Organiser', 'edit', 'flat') : btn('mine', filter === 'all' ? 'Mes repères' : 'Tous les repères', '', 'flat', who === 'chef')}</div><div class="steps">${
       qs
         .filter((q) => filter === 'all' || q.agent === who)
         .map((q) => {
@@ -326,7 +326,9 @@ function panel() {
  <div class="focus">${iconFor(q.type)}<div><strong>Repère ${esc(q.number)}</strong><small>${esc(LEGEND.find((l) => l.id === q.type).label)}</small></div></div>
  ${select('type', 'Connexion', Object.fromEntries(LEGEND.map((s, i) => [s.id, short[i]])), q.type)}
  <div class="pair">${input('number', 'Numéro', q.number, 12)}<label>Taille<div class="size">${icon('small', 'Diminuer', 'minus')}${Math.round(q.size * 100)}%${icon('big', 'Augmenter', 'plus')}</div></label></div>
- ${input('location', 'Voie et localisation', q.location, 80)}
+ ${input('location', 'Localisation', q.location, 80)}
+ <details class="dp-entry" ${q.track || q.support || q.pk || q.signal ? 'open' : ''}><summary>Voie, support, PK et signalisation</summary>
+ ${input('track', 'Voie', q.track, 60)}${input('support', 'N° de support', q.support, 60)}${input('pk', 'PK', q.pk, 60)}${input('signal', 'Drapeau et lampe bleue', q.signal, 60)}</details>
  <div class="pair">${input('pose', 'Rang de pose', q.pose, 3, 'number')}${input('retrait', 'Rang de retrait', q.retrait, 3, 'number')}</div>
  ${select('agent', 'Agent affecté', { '': 'À affecter', ...agentsOf(project) }, q.agent)}
  ${input('note', 'Observation', q.note, 180)}
@@ -411,6 +413,10 @@ function order() {
   );
 }
 const labels = {
+  sendDispatch: 'Émission de dépêche',
+  receiveDispatch: 'Retour de dépêche',
+  closeDispatch: 'Vérification du retour',
+  dispute: 'Désaccord sur dépêche',
   publish: 'Plan figé',
   read: 'Plan lu',
   next: 'Changement de phase',
@@ -431,6 +437,211 @@ const reference = {
   retrait: 'Référence fictive du bilan de retrait',
   end: 'Référence fictive de l’avis de cessation',
 };
+const pointPlace = (q) =>
+  [
+    q.location,
+    q.track && 'Voie ' + q.track,
+    q.support && 'Support ' + q.support,
+    q.pk && 'PK ' + q.pk,
+    q.signal && 'Drapeau / lampe bleue · ' + q.signal,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+const pointType = (q) => LEGEND.find((l) => l.id === q.type).label;
+const roleName = (k) => (k === 'chef' ? 'Chargé de consignation' : 'Responsable de perchage');
+const profile = (k) => esc(project.actors[k]) + ' · ' + roleName(k);
+const headNotice = '<div class="ex-note">EXERCICE · Aucune autorisation réelle</div>';
+const numberField = (k, label, v = '') =>
+  `<label>${label}<input required inputmode="numeric" name="${k}" pattern="[1-9][0-9]{0,5}" maxlength="6" value="${esc(v)}"></label>`;
+const dispatchTitle = (d) => PEC.dispatchTypes[d.code].label + ' · G' + d.rank;
+const dispatchStatus = (d) =>
+  d.void ? 'Annulée pour écart' : d.closed ? 'Retour vérifié' : d.receipt ? 'À vérifier' : 'Retour attendu';
+const dispatchWho = (b) => (b.d && !b.d.receipt ? b.to : b.from);
+function dispatchInfo(b, links = false) {
+  const points = b.points || project.points.filter((q) => b.ids.includes(q.id));
+  return (
+    `<b>${dispatchTitle(b)}</b><p>${profile(b.from)}<br>→ ${profile(b.to)}</p>` +
+    points
+      .map(
+        (q) =>
+          `<div class="dp-point">${links ? btn('dpPoint-' + q.id, q.number, '', '') : '<strong>' + esc(q.number) + '</strong>'}<span>${esc(pointType(q))}<small>${esc(pointPlace(q))}</small></span></div>`,
+      )
+      .join('')
+  );
+}
+function dispatchTrace(d) {
+  return `<div class="dp-trace"><b>N° donné ${d.given} · ${esc(project.actors[d.from])}</b><small>${stampText(d.time)}${d.arf ? ' · ARF ' + esc(d.arf) : ''}</small>${esc(d.text)}
+ ${d.receipt ? `<b>N° reçu ${d.receipt.received} · ${esc(project.actors[d.to])}</b><small>${stampText(d.receipt.time)} · Reformulation</small>${esc(d.receipt.text)}` : ''}
+ ${d.closed ? '<small>Retour vérifié · ' + stampText(d.closed.time) + '</small>' : ''}
+ ${d.void ? '<p class="alert">Écart · ' + esc(project.actors[d.void.by]) + ' · ' + stampText(d.void.time) + ' · ' + esc(d.void.text) + '</p>' : ''}</div>`;
+}
+function dispatchBook() {
+  const s = mode ? session : null;
+  let body = headNotice;
+  if (s && !s.dispatches)
+    return modal(
+      'Dépêches',
+      body +
+        '<p>Ancienne révision sans registre. Pour utiliser les dépêches, exporter le journal puis figer un nouvel exercice après clôture.</p>',
+    );
+  if (s) {
+    const locked = s.alert || PEC.agents(s).some((k) => !s.read.includes(k));
+    const batches = PEC.batches(s);
+    body += `<p>R${s.rev} · ${PEC.phases[s.phase]} · Profil ${profile(who)}</p>`;
+    if (s.phase === 'closed') body += '<p>Exercice clos · consultation seule</p>';
+    else if (locked)
+      body += s.alert
+        ? '<p>Exercice suspendu pour écart.</p>'
+        : '<p>Lecture du plan attendue de chaque agent.</p>';
+    else if (!batches.length) body += '<p>Aucune dépêche attendue dans cette phase.</p>';
+    else
+      body += batches
+        .map((b) => {
+          const d = b.d,
+            person = dispatchWho(b);
+          const action = !d ? 'Rédiger' : !d.receipt ? 'Reformuler' : 'Vérifier le retour';
+          const base = '-' + s.version + '-' + b.agent;
+          return `<section class="dp-card">${dispatchInfo(b, true)}
+     ${
+       b.waiting
+         ? '<p>Déclarations et relectures en attente. Toucher un numéro pour voir sa fiche.</p>'
+         : (d ? dispatchTrace(d) : '') +
+           (who === person
+             ? btn('dispatch' + base, action, 'edit', 'primary wide')
+             : key
+               ? '<p>En attente de ' + esc(project.actors[person]) + '</p>'
+               : btn(
+                   'dpSwitch-' + s.version + '-' + person,
+                   'Simuler ' + project.actors[person],
+                   'team',
+                   'wide',
+                 )) +
+           (d && [b.from, b.to].includes(who)
+             ? btn('dpVoid' + base, 'Signaler un désaccord', '', 'flat wide')
+             : '')
+     }
+     </section>`;
+        })
+        .join('');
+    body += '<h3>Registre · ' + s.dispatches.length + ' dépêche(s)</h3>';
+  } else {
+    body +=
+      '<p>Après avoir figé le plan, ouvrir <b>Coordination → Dépêches</b>. Pour cet exercice, chaque groupe est réparti par profil affecté. Les rôles sont simulés.</p>';
+  }
+  body += Object.entries(PEC.dispatchTypes)
+    .map(([code, t]) => {
+      const list = s?.dispatches.filter((d) => d.code === code).reverse() || [];
+      const direction =
+        code[0] === 'A'
+          ? 'Chargé de consignation → Responsable de perchage'
+          : 'Responsable de perchage → Chargé de consignation';
+      return `<details class="dp-entry" ${!s ? 'open' : ''}><summary>${t.label} ${s ? '(' + list.length + ')' : ''}</summary><small>${direction}</small><small>Série suggérée · ${t.start} à ${t.start + 19}</small>
+   ${list.map((d) => `<article><small>#${d.seq} · ${dispatchStatus(d)}</small>${dispatchInfo(d, true)}${dispatchTrace(d)}</article>`).join('')}</details>`;
+    })
+    .join('');
+  body +=
+    '<p>Numérotation modifiable pour la simulation. Les messages libres et les dépêches sont séparés. Aucun envoi vers un canal de sécurité.</p>';
+  if (s) body += btn('logexport', 'Exporter le registre et le journal', 'out', 'wide');
+  else
+    body += btn(
+      'publish',
+      session && session.phase !== 'closed' ? 'Voir l’exercice' : 'Figer le plan',
+      'arrow',
+      'primary wide',
+    );
+  modal('Dépêches', body);
+  dialog.scrollTop = 0;
+}
+function dispatchForm(action) {
+  const [op, v, agent] = action.split('-'),
+    s = session;
+  if (+v !== s.version) return dispatchBook();
+  if (op === 'dpSwitch' && !key) {
+    who = agent;
+    page(mode);
+    return dispatchBook();
+  }
+  const b = PEC.batches(s).find((t) => t.agent === agent);
+  if (!b) return dispatchBook();
+  const { code, rank, d } = b;
+  const kind =
+    op === 'dpVoid' ? 'dispute' : !d ? 'sendDispatch' : !d.receipt ? 'receiveDispatch' : 'closeDispatch';
+  const textField = (label) =>
+    `<label>${label}<textarea name="text" required maxlength="500"></textarea></label>`;
+  const title = labels[kind];
+  let form =
+    headNotice +
+    '<p>Révision ' +
+    s.rev +
+    ' · ' +
+    esc(project.ref) +
+    '</p>' +
+    dispatchInfo(b) +
+    (d ? dispatchTrace(d) : '');
+  if (kind === 'sendDispatch') {
+    const v = PEC.suggest(s, code);
+    form +=
+      numberField('given', 'N° donné · modifiable', v) +
+      (v ? '' : '<p>Série épuisée. Saisir un numéro fictif encore disponible.</p>') +
+      (['AP', 'CD'].includes(code) ? input('arf', 'Référence ARF fictive · facultative', '', 60) : '') +
+      textField('Texte fictif de la dépêche');
+  } else if (kind === 'receiveDispatch') {
+    form +=
+      numberField('echo', 'Ressaisir le n° donné') +
+      numberField('received', 'N° reçu · attribué par le destinataire') +
+      textField('Reformulation fictive');
+  } else if (kind === 'dispute') {
+    form +=
+      '<p>Cette dépêche restera au registre comme annulée. La simulation sera suspendue.</p>' +
+      textField('Motif du désaccord');
+  } else
+    form +=
+      numberField('echo', 'Ressaisir le n° reçu') +
+      '<label class="tick"><input type="checkbox" name="checked" required>J’ai comparé le texte et la reformulation de cet exercice.</label>';
+  modal(title, form, kind === 'dispute' ? 'Suspendre' : 'Enregistrer', async (f) => {
+    if (s.version !== session?.version) {
+      dialog.close();
+      throw Error('État modifié. Rouvrir les dépêches.');
+    }
+    await act({ ...f, kind, agent, code, rank, seq: d?.seq, checked: f.checked === 'on' });
+  });
+  dialog.scrollTop = 0;
+}
+function dispatchTable(s) {
+  if (!s?.dispatches?.length) return '';
+  return (
+    '<table><thead><tr><th colspan="6">EXERCICE · Registre de dépêches fictives · R' +
+    s.rev +
+    ' · Aucune autorisation réelle</th></tr><tr><th>Échange</th><th>Repères</th><th>De → vers</th><th>Donné / texte</th><th>Reçu / reformulation</th><th>État</th></tr></thead><tbody>' +
+    s.dispatches
+      .map(
+        (d) =>
+          '<tr>' +
+          [
+            dispatchTitle(d) + (d.arf ? ' · ARF ' + d.arf : ''),
+            s.plan.points
+              .filter((q) => d.ids.includes(q.id))
+              .map((q) => q.number + ' · ' + pointType(q))
+              .join(' / '),
+            s.plan.actors[d.from] + ' → ' + s.plan.actors[d.to],
+            d.given + ' · ' + stampText(d.time) + ' · ' + d.text,
+            d.receipt ? d.receipt.received + ' · ' + stampText(d.receipt.time) + ' · ' + d.receipt.text : '—',
+            dispatchStatus(d) +
+              (d.closed
+                ? ' · ' + stampText(d.closed.time)
+                : d.void
+                  ? ' · ' + stampText(d.void.time) + ' · ' + d.void.text
+                  : ''),
+          ]
+            .map((t) => '<td>' + esc(t) + '</td>')
+            .join('') +
+          '</tr>',
+      )
+      .join('') +
+    '</tbody></table>'
+  );
+}
+
 function teamPanel() {
   const s = session,
     chief = who === 'chef',
@@ -445,6 +656,21 @@ function teamPanel() {
  ${people.map((a) => `<div class="member"><span>${esc(project.actors[a])}</span><b>${s.read.includes(a) ? 'Lu' : 'À lire'}</b></div>`).join('')}
  ${!closed && !chief && !s.read.includes(who) ? btn('read', 'Confirmer la lecture', 'check', 'primary wide', !!s.alert) : ''}
  ${!closed && chief ? btn('next', 'Phase suivante', 'arrow', 'primary wide', disabled) + `<p>${s.alert ? 'Écart en attente' : left.length ? left.length + ' lecture(s) manquante(s)' : PEC.pending(s).length ? PEC.pending(s).length + ' fiche(s) en attente' : open.length ? 'Échange à confirmer' : esc(reference[s.phase])}</p>` : ''}
+ ${
+   s.dispatches && PEC.batches(s).length && !left.length && !s.alert
+     ? '<p class="dp-status">G' +
+       PEC.rank(s) +
+       ' · ' +
+       PEC.batches(s)
+         .map((b) =>
+           b.waiting
+             ? 'Fiches de ' + esc(project.actors[b.agent])
+             : PEC.dispatchTypes[b.code].label + ' · ' + esc(project.actors[dispatchWho(b)]),
+         )
+         .join('<br>') +
+       '</p>'
+     : ''
+ }
  ${btn('overview', 'Suivi des repères', 'plan', 'wide')}
  ${btn('messages', 'Échanges (' + open.length + ')', 'chat', 'wide')}
  ${!closed && chief ? btn('cancelSession', 'Interrompre l’exercice', '', 'flat') : ''}
@@ -456,11 +682,20 @@ function agentPanel(q) {
   const r = PEC.record(s, q),
     chief = who === 'chef',
     active = PEC.eligible(s, q) && !s.alert && PEC.agents(s).every((a) => s.read.includes(a));
-  let html = `<h2>Repère ${esc(q.number)}</h2><div class="focus">${iconFor(q.type)}<div><strong>${esc(q.location)}</strong><small>${esc(LEGEND.find((l) => l.id === q.type).label)}</small></div></div>
+  let html = `<h2>Repère ${esc(q.number)}</h2><div class="focus">${iconFor(q.type)}<div><strong>${esc(pointPlace(q))}</strong><small>${esc(LEGEND.find((l) => l.id === q.type).label)}</small></div></div>
  <p>Agent · <b>${esc(project.actors[q.agent])}</b></p><p>Pose G${q.pose} &nbsp; / &nbsp; Retrait G${q.retrait}</p><p>${esc(q.note)}</p>`;
   if (Number.isFinite(PEC.rank(s))) html += `<h3>Groupe suivi · G${PEC.rank(s)}</h3>`;
+  if (s.dispatches && ['pose', 'retrait'].includes(s.phase)) {
+    const d = PEC.ticket(s, q, true) || PEC.ticket(s, q);
+    html += btn(
+      'dispatchBook',
+      d ? d.code + ' n° ' + d.given + ' · ' + dispatchStatus(d) : 'Voir les dépêches',
+      'log',
+      'wide',
+    );
+  }
   if (r)
-    html += `<p>${esc(r.text)}</p><img class="photo" src="${esc(r.photo)}" alt="Photo de la déclaration"><p>${r.reviewed ? 'Relu · ' + esc(r.review) : 'Relecture en attente'}</p>`;
+    html += `<p>${esc(r.text)} · ${stampText(r.time)}${r.vat ? '<br>VAT · ' + esc(r.vat) : ''}</p><img class="photo" src="${esc(r.photo)}" alt="Photo de la déclaration"><p>${r.reviewed ? 'Relu · ' + esc(r.review) : 'Relecture en attente'}</p>`;
   if (active && chief && r)
     html +=
       btn('review', 'Consigner la relecture', 'check', 'primary wide') +
@@ -494,7 +729,7 @@ function journal(messages = false) {
       .map(
         (
           e,
-        ) => `<article><small>#${e.seq} · ${stampText(e.time)}</small><b>${labels[e.kind]}${e.number ? ' · n° ' + esc(e.number) : ''}</b><div>${esc(project.actors[e.by])}${e.to ? ' → ' + esc(project.actors[e.to]) : ''} · ${PEC.phases[e.phase]}${e.toPhase ? ' → ' + PEC.phases[e.toPhase] : ''}</div>${e.reply ? 'Retour au #' + e.reply + ' · ' : ''}${esc(e.text)}
+        ) => `<article><small>#${e.seq} · ${stampText(e.time)}</small><b>${labels[e.kind]}${e.code ? ' · ' + PEC.dispatchTypes[e.code].label + ' · donné ' + e.given + (e.received ? ' / reçu ' + e.received : '') : ''}${e.number ? ' · n° ' + esc(e.number) : ''}</b><div>${esc(project.actors[e.by])}${e.to ? ' → ' + esc(project.actors[e.to]) : ''} · ${PEC.phases[e.phase]}${e.toPhase ? ' → ' + PEC.phases[e.toPhase] : ''}</div>${e.reply ? 'Retour au #' + e.reply + ' · ' : ''}${esc(e.text)}
  ${e.kind === 'ack' ? (s.log.some((a) => a.confirmed === e.reply) ? '<small>Retour confirmé</small>' : e.to === who && s.phase !== 'closed' ? btn('confirm-' + e.seq, 'Confirmer le retour', 'check', 'wide') : '<small>Confirmation attendue</small>') : ''}
  ${e.kind === 'message' ? (s.log.some((a) => a.reply === e.seq) ? '<small>Retour reçu</small>' : e.to === who && s.phase !== 'closed' ? btn('ack-' + e.seq, 'Reformuler', 'chat', 'wide') : '<small>Retour attendu</small>') : ''}</article>`,
       )
@@ -559,12 +794,13 @@ function actionDialog(kind, seq) {
  ${kind === 'read' ? '<p>Je confirme avoir lu le plan d’exercice et mes affectations. Cette lecture ne vaut pas autorisation.</p>' : ''}
  ${original ? '<p>#' + seq + ' · ' + esc(original.text) + '</p>' : ''}
  ${field ? `<label>${esc(field)}<textarea name="text" required maxlength="500"></textarea></label>` : ''}
+ ${kind === 'declare' && s.dispatches && s.phase === 'pose' ? input('vat', 'Observation de VAT fictive par repère', '', 120) : ''}
  ${kind === 'declare' ? '<label>Photo fictive (obligatoire)<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required></label>' : ''}
  ${kind === 'next' ? '<p>Étape de simulation suivante · ' + PEC.phases[Object.keys(PEC.phases)[Object.keys(PEC.phases).indexOf(s.phase) + 1]] + '. Aucune instruction terrain.</p>' : ''}
  ${kind === 'alert' ? '<p class="alert">PEC ne donne pas l’alerte sur le réseau ferroviaire. Si la connexion est perdue, ce signalement ne sera pas transmis.</p>' : ''}`,
     'Enregistrer',
     async (f) => {
-      let a = { kind, id, seq, text: f.text, to: f.to };
+      let a = { kind, id, seq, text: f.text, to: f.to, vat: f.vat };
       if (f.photo) a.photo = await raster(f.photo, 640, true);
       if (s.version !== session?.version) {
         dialog.close();
@@ -610,7 +846,9 @@ async function refresh() {
       banner();
       if (!v.unchanged) {
         if (dialog.open && (v.state?.alert || v.state?.rev !== session?.rev)) dialog.close();
+        const openBook=dialog.open && dialog.querySelector('.dp-entry') && mode!==0;
         adopt(v.state);
+        if(openBook && session)dispatchBook();
         if (v.state?.alert) toast('Écart signalé · exercice suspendu');
       }
       $('connection').innerHTML = ico('net') + 'Serveur';
@@ -883,7 +1121,7 @@ $('json').onchange = async (e) => {
 };
 function menu() {
   modal(
-    'PEC · 0.4.1',
+    'PEC · 0.5.0',
     `<p>Protection électrique caténaire · outil de conception et d’exercice. Données fictives uniquement.</p>
  ${btn('connect', key ? 'Session serveur' : 'Connexion au serveur', 'net', 'wide')}${btn('install', 'Installer l’application', 'pc', 'wide')}${!$('pwa-update').hidden ? btn('update', 'Actualiser PEC', 'out', 'wide') : ''}
  ${btn('guide', 'Guide de prise en main', 'log', 'wide')}${mode === 0 ? btn('demo', 'Charger le scénario école', 'plan', 'wide') : btn('png', 'Exporter le plan figé', 'out', 'wide')}
@@ -898,6 +1136,7 @@ const actions = {
   undo: () => swap(undo, redo),
   redo: () => swap(redo, undo),
   details,
+  dispatchBook,
   order,
   publish,
   menu,
@@ -985,7 +1224,7 @@ const actions = {
   report: () =>
     modal(
       'Exporter la révision ' + session.rev,
-      btn('print', 'Fiche et ordres · impression PDF', 'log', 'wide') +
+      btn('print', 'Plan et registre · impression PDF', 'log', 'wide') +
         btn('png', 'Schéma figé · PNG', 'out', 'wide') +
         btn('logexport', 'Journal sans photos · JSON', 'out', 'wide'),
     ),
@@ -1001,6 +1240,9 @@ const actions = {
           ref: project.ref,
           title: project.title,
           actors: project.actors,
+          points: project.points,
+          dispatches: session.dispatches,
+          dispatchTypes: PEC.dispatchTypes,
           events: session.log,
         },
         null,
@@ -1032,7 +1274,11 @@ document.addEventListener('click', async (e) => {
   if (dialog.open) dialog.close();
   try {
     if (Object.hasOwn(actions, a)) await actions[a]();
-    else if (a.startsWith('add-')) {
+    else if (/^(dispatch|dpVoid|dpSwitch)-/.test(a)) dispatchForm(a);
+    else if (a.startsWith('dpPoint-')) {
+      page(1);
+      focusPoint(project.points.find((q) => q.id === a.slice(8)));
+    } else if (a.startsWith('add-')) {
       start = null;
       addType = a.slice(4);
       render();
@@ -1139,17 +1385,30 @@ async function printPlan() {
        [
          q.number,
          LEGEND.find((l) => l.id === q.type).label,
-         q.location,
+         pointPlace(q),
          project.actors[q.agent] || '—',
-         q.pose,
-         q.retrait,
-         q.note,
+         'G' +
+           q.pose +
+           (mode && PEC.record(session, q, 'pose')
+             ? ' · ' + stampText(PEC.record(session, q, 'pose').time)
+             : ''),
+         'G' +
+           q.retrait +
+           (mode && PEC.record(session, q, 'retrait')
+             ? ' · ' + stampText(PEC.record(session, q, 'retrait').time)
+             : ''),
+         [
+           q.note,
+           mode && PEC.record(session, q, 'pose')?.vat && 'VAT · ' + PEC.record(session, q, 'pose').vat,
+         ]
+           .filter(Boolean)
+           .join(' · '),
        ]
          .map((t) => '<td>' + esc(t) + '</td>')
          .join('') +
        '</tr>',
    )
-   .join('')}</tbody></table>`;
+   .join('')}</tbody></table>${mode ? dispatchTable(session) : ''}`;
   document.body.append(el);
   try {
     if (el.querySelector('img')) await el.querySelector('img').decode();

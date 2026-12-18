@@ -65,6 +65,11 @@ const PEC = (() => {
           !nums.has(q.number.trim().toUpperCase()),
         'Repère invalide ou numéro en double.',
       );
+      for (const field of ['track', 'support', 'pk', 'signal'])
+        req(
+          q[field] === undefined || (typeof q[field] === 'string' && q[field].length <= 60),
+          'Champ de localisation invalide.',
+        );
       ids.add(q.id);
       nums.add(q.number.trim().toUpperCase());
       req(
@@ -93,11 +98,119 @@ const PEC = (() => {
   }
   const agents = (s) => [...new Set(s.plan.points.map((x) => x.agent))];
   const record = (s, q, phase = s.phase) => s.records[phase + '-' + q.id];
+  const dispatchTypes = {
+    AP: { label: 'Autorisation de pose', start: 1 },
+    CP: { label: 'Confirmation de pose', start: 21 },
+    AD: { label: 'Autorisation de dépose', start: 41 },
+    CD: { label: 'Confirmation de dépose', start: 61 },
+  };
+  const codeFor = (s, confirm) => (confirm ? 'C' : 'A') + (s.phase === 'pose' ? 'P' : 'D');
+  const ticket = (s, q, confirm = false) =>
+    s.dispatches?.find(
+      (d) => !d.void && d.code === codeFor(s, confirm) && d.agent === q.agent && d.rank === q[s.phase],
+    );
   const pending = (s) =>
-    ['pose', 'retrait'].includes(s.phase) ? s.plan.points.filter((q) => !record(s, q)?.reviewed) : [];
+    ['pose', 'retrait'].includes(s.phase)
+      ? s.plan.points.filter((q) => !record(s, q)?.reviewed || (s.dispatches && !ticket(s, q, true)?.closed))
+      : [];
   const rank = (s) => Math.min(...pending(s).map((q) => q[s.phase]));
   const eligible = (s, q) =>
-    ['pose', 'retrait'].includes(s.phase) && q[s.phase] === rank(s) && !record(s, q)?.reviewed;
+    ['pose', 'retrait'].includes(s.phase) &&
+    q[s.phase] === rank(s) &&
+    !record(s, q)?.reviewed &&
+    (!s.dispatches || !!ticket(s, q)?.closed);
+  function batches(s) {
+    if (!s.dispatches || !['pose', 'retrait'].includes(s.phase)) return [];
+    const n = rank(s);
+    return agents(s).flatMap((agent) => {
+      const points = s.plan.points.filter((q) => q.agent === agent && q[s.phase] === n);
+      if (!points.length) return [];
+      const q = points[0],
+        first = ticket(s, q),
+        confirm = !!first?.closed;
+      const d = ticket(s, q, confirm);
+      if (d?.closed) return [];
+      return [
+        {
+          agent,
+          rank: n,
+          points,
+          code: codeFor(s, confirm),
+          from: confirm ? agent : 'chef',
+          to: confirm ? 'chef' : agent,
+          waiting: confirm && !points.every((p) => record(s, p)?.reviewed),
+          d,
+        },
+      ];
+    });
+  }
+  function suggest(s, code) {
+    const start = dispatchTypes[code].start;
+    for (let i = start; i < start + 20; i++)
+      if (!s.dispatches.some((d) => d.given === String(i))) return String(i);
+    return '';
+  }
+  function dispatch(s, a, by, event) {
+    const seq = s.version + 1,
+      time = event.time;
+    const batch = batches(s).find((b) => b.agent === a.agent && b.code === a.code && b.rank === a.rank);
+    req(batch && !batch.waiting, 'Échange indisponible pour ce groupe.');
+    const { agent, rank, points, code, from, to, d } = batch;
+    const valid = (v) => typeof v === 'string' && /^[1-9][0-9]{0,5}$/.test(v);
+    Object.assign(event, {
+      code,
+      rank,
+      agent,
+      number: points.map((p) => p.number).join(' · '),
+      to: by === from ? to : from,
+      dispatch: d?.seq ?? seq,
+    });
+    if (a.kind === 'sendDispatch') {
+      req(!d && by === from && str(a.text, 500), 'Émetteur, texte ou état incorrect.');
+      req(
+        valid(a.given) && !s.dispatches.some((x) => x.given === a.given),
+        'N° donné attendu de 1 à 999999, unique dans cette révision.',
+      );
+      req(!a.arf || str(a.arf, 60), 'Référence ARF invalide.');
+      event.given = a.given;
+      event.arf = a.arf || '';
+      s.dispatches.push({
+        seq,
+        code,
+        agent,
+        rank,
+        from,
+        to,
+        ids: points.map((q) => q.id),
+        given: a.given,
+        time,
+        text: event.text,
+        arf: event.arf,
+      });
+      return;
+    }
+    req(d && d.seq === a.seq && (by === from || by === to), 'Dépêche indisponible.');
+    event.given = d.given;
+    if (a.kind === 'dispute') {
+      req(str(a.text, 500), 'Motif obligatoire.');
+      d.void = { time, by, seq, text: event.text };
+      s.alert = { ...event, seq };
+    } else if (a.kind === 'receiveDispatch') {
+      req(by === to && !d.receipt && str(a.text, 500), 'Retour attendu du destinataire.');
+      req(a.echo === d.given, 'N° donné différent. Vérifier la saisie ou signaler un écart.');
+      req(
+        valid(a.received) && !s.dispatches.some((x) => x.to === by && x.receipt?.received === a.received),
+        'N° reçu attendu de 1 à 999999, distinct pour ce profil.',
+      );
+      event.received = a.received;
+      d.receipt = { by, seq, time, received: a.received, text: event.text };
+    } else {
+      req(a.kind === 'closeDispatch' && by === from && d.receipt && a.checked === true);
+      req(a.echo === d.receipt.received, 'N° reçu différent. Vérifier la saisie ou signaler un écart.');
+      event.received = a.echo;
+      d.closed = { by, time, seq };
+    }
+  }
   function apply(old, a, by, time = new Date().toISOString()) {
     const chief = by === 'chef',
       kind = a.kind;
@@ -113,6 +226,7 @@ const PEC = (() => {
         phase: 'brief',
         read: [],
         records: {},
+        dispatches: [],
         alert: null,
         queue: [],
         log: [],
@@ -185,8 +299,10 @@ const PEC = (() => {
           agents(s).every((k) => s.read.includes(k)),
           'Lectures du plan manquantes.',
         );
-        if (kind === 'next') {
-          req(chief && phase !== 'closed' && !pending(s).length, 'Des déclarations restent à relire.');
+        if (['sendDispatch', 'receiveDispatch', 'closeDispatch', 'dispute'].includes(kind)) {
+          dispatch(s, a, by, event);
+        } else if (kind === 'next') {
+          req(chief && phase !== 'closed' && !pending(s).length, 'Fiches ou dépêches en attente.');
           req(
             !s.log.some((e) => e.kind === 'message' && !s.log.some((r) => r.confirmed === e.seq)),
             'Il reste des échanges non confirmés.',
@@ -206,7 +322,18 @@ const PEC = (() => {
                 /^data:image\/jpeg;base64,\/[9]j\/[a-zA-Z0-9+/=]+$/.test(a.photo),
               'Photo JPEG requise (taille limitée).',
             );
-            s.records[phase + '-' + q.id] = { by, time, photo: a.photo, text: event.text, reviewed: false };
+            if (s.dispatches && phase === 'pose') {
+              req(str(a.vat, 120), 'Observation de VAT fictive requise.');
+              event.vat = a.vat.trim();
+            }
+            s.records[phase + '-' + q.id] = {
+              by,
+              time,
+              vat: event.vat,
+              photo: a.photo,
+              text: event.text,
+              reviewed: false,
+            };
           } else {
             req(chief && r && r.by !== by && ['review', 'reject'].includes(kind));
             reason();
@@ -226,6 +353,21 @@ const PEC = (() => {
     s.log.unshift(event);
     return s;
   }
-  return { types, phases, team, check, agents, record, pending, rank, eligible, apply };
+  return {
+    types,
+    phases,
+    team,
+    check,
+    agents,
+    record,
+    pending,
+    rank,
+    eligible,
+    ticket,
+    batches,
+    suggest,
+    dispatchTypes,
+    apply,
+  };
 })();
 if (typeof module !== 'undefined') module.exports = PEC;

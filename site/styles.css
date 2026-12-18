@@ -940,3 +940,20 @@ button.waiting:after {
 #boot-state {text-align:center;padding:20px}
 #install-guide p {font-size:15px}
 .expanded #install-panel {display:none}
+.ex-note,.dp-status {background:#fff4d8;color:#704815;border-radius:8px;padding:10px;font-size:13px;font-weight:600;line-height:1.55}
+.dp-status{background:#e2f6f2;color:#144d46}
+.dp-card,.dp-entry{margin:10px 0;padding:12px;border:1px solid #d5e0e9;border-radius:10px;overflow-wrap:anywhere}
+.dp-card{border-left:4px solid #008377;background:#f7fbfd}
+.dp-entry summary{font-weight:650;font-size:14px;cursor:pointer}
+.dp-entry small,.dp-card small,.dp-trace small,.dp-point small{display:block;color:#465f77;margin:4px 0}
+.dp-point{display:flex;align-items:center;gap:12px;font-size:14px;padding-block:6px;overflow-wrap:anywhere}
+.dp-point button,.dp-point strong{min-width:40px;background:#ffe472;color:#192838;border-radius:8px;padding:8px;text-align:center;overflow-wrap:anywhere}
+.dp-trace{border-top:1px solid #d5e0e9;white-space:pre-line;font-size:14px;overflow-wrap:anywhere}
+.dp-trace b{display:block;margin-top:8px}
+dialog:has(.ex-note){width:min(540px,95vw);padding:16px;overflow-wrap:anywhere}
+@media(max-width:500px){
+#strip .row button.flat{padding-inline:3px;font-size:12px}
+#strip .row button.flat svg,.coord .actions button svg,.journal .actions button svg{display:none}
+#strip .row{gap:4px}
+#strip .row h2{font-size:13px}
+}
