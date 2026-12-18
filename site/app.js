@@ -883,7 +883,7 @@ $('json').onchange = async (e) => {
 };
 function menu() {
   modal(
-    'PEC · 0.4.0',
+    'PEC · 0.4.1',
     `<p>Protection électrique caténaire · outil de conception et d’exercice. Données fictives uniquement.</p>
  ${btn('connect', key ? 'Session serveur' : 'Connexion au serveur', 'net', 'wide')}${btn('install', 'Installer l’application', 'pc', 'wide')}${!$('pwa-update').hidden ? btn('update', 'Actualiser PEC', 'out', 'wide') : ''}
  ${btn('guide', 'Guide de prise en main', 'log', 'wide')}${mode === 0 ? btn('demo', 'Charger le scénario école', 'plan', 'wide') : btn('png', 'Exporter le plan figé', 'out', 'wide')}
@@ -1085,6 +1085,7 @@ window.onkeydown = (e) => {
   project = draft;
   selected = draft.points[0]?.id;
   render();
+  $('boot-state').hidden = true;
   new ResizeObserver(fit).observe(viewport);
   setInterval(refresh, 2600);
   window.addEventListener('online', refresh);

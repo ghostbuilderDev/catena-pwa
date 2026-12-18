@@ -824,7 +824,6 @@ footer {
     font-size: 8px;
   }
 }
-#pwa-install,
 #pwa-update {
   display: none !important;
 }
@@ -932,3 +931,12 @@ button.waiting:after {
     overflow-wrap: anywhere;
   }
 }
+
+#install-panel {display:flex;align-items:center;gap:10px;padding:10px max(12px,2vw);background:#e2f6f2;border-bottom:1px solid #b1dbd6}
+#install-panel div {flex:1}
+#install-panel small {font-size:11px;color:#245952}
+#hide-install {font-size:24px;padding:0 6px;border:0;background:transparent}
+#pwa-install {min-height:44px;padding-inline:18px}
+#boot-state {text-align:center;padding:20px}
+#install-guide p {font-size:15px}
+.expanded #install-panel {display:none}

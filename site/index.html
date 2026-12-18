@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>PEC · Protection électrique caténaire</title>
     <meta name="theme-color" content="#12263c" />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="assets/icon-192.png" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="manifest" href="manifest.webmanifest?v=041" />
+    <link rel="icon" href="assets/icon-192.png?v=041" />
+    <link rel="stylesheet" href="styles.css?v=041" />
   </head>
   <body>
     <header>
@@ -28,6 +28,20 @@
       <b>EXERCICE</b> <span>Données fictives uniquement · Aucune autorisation de travail</span
       ><span id="sync"></span>
     </div>
+    <section id="install-panel" hidden aria-label="Installation de PEC">
+      <div><strong>PEC 0.4.1</strong><small>Application d’exercice</small></div>
+      <button id="pwa-install" type="button" class="primary">Installer PEC</button>
+      <button type="button" id="hide-install" aria-label="Masquer l’installation">×</button>
+    </section>
+    <dialog id="install-guide">
+      <form method="dialog">
+        <h2>Installer PEC sur cet appareil</h2>
+        <p id="install-instructions"></p>
+        <p>Si PEC est déjà installée, ouvre son icône depuis l’écran d’accueil.</p>
+        <button class="primary wide">Fermer</button>
+      </form>
+    </dialog>
+    <div id="boot-state" role="status">Ouverture de PEC… <a href="./index.html?installer=041&amp;relancer=1">Relancer</a></div>
     <div id="state" role="alert" hidden></div>
     <main>
       <div id="heading"></div>
@@ -53,10 +67,10 @@
     <div role="status" id="toast" hidden></div>
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden />
     <input type="file" id="json" accept=".json" hidden />
-    <button hidden id="pwa-install"></button><button hidden id="pwa-update"></button>
-    <script src="model.js"></script>
-    <script src="drawing.js"></script>
-    <script src="pwa.js"></script>
-    <script src="app.js"></script>
+    <button hidden id="pwa-update"></button>
+    <script src="model.js?v=041"></script>
+    <script src="drawing.js?v=041"></script>
+    <script src="pwa.js?v=041"></script>
+    <script src="app.js?v=041"></script>
   </body>
 </html>
