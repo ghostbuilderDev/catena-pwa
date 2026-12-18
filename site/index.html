@@ -1,71 +1,62 @@
 <!doctype html>
 <html lang="fr">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#12343e" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-  <meta name="description" content="PEC, PWA autonome de démonstration et de suivi pédagogique de protection électrique caténaire." />
-  <link rel="icon" href="assets/icon-192.png" sizes="192x192" />
-  <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css" /><style>.coord-entry{margin:18px 36px 0;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:13px;border:1px solid #c7daec;background:#eff6ff;color:#284a72}.coord-entry strong{display:block;font-size:12px}.coord-entry span{display:block;font-size:10px;color:#718aa9;margin-top:5px}.coord-entry a{white-space:nowrap;padding:10px 13px;border-radius:9px;color:white;background:#2a65bd;text-decoration:none;font-weight:800;font-size:11px}@media(max-width:740px){.coord-entry{margin:13px 13px 0;flex-direction:column;align-items:stretch}.coord-entry a{text-align:center}}</style>
-  <title>PEC — Démonstrateur PWA</title>
-</head>
-<body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <div class="brand"><span class="brand-symbol" aria-hidden="true">⌁</span><div><strong>PEC<span class="brand-dot">.</span></strong><small>JOURNAL DE CHANTIER</small></div></div>
-      <div class="space-label">ESPACE DE TRAVAIL</div>
-      <div class="sidebar-project"><span class="project-mark">D</span><div><strong>Exercice PEC</strong><span>Plan fictif · PWA 0.2.3</span></div><span class="project-chevron">⌄</span></div>
-      <div class="space-label nav-label">SUIVI DE L’OPÉRATION</div>
-      <a class="nav-button designer-nav" href="./concepteur.html"><span class="nav-icon">✎</span> Concevoir un PPE <span class="nav-tag">NOUVEAU</span></a>
-      <nav class="side-nav" aria-label="Navigation principale">
-        <a class="nav-button" href="./coordination.html"><span class="nav-icon">↔</span> Coordination des protections</a>
-        <button class="nav-button active" data-view="dashboard"><span class="nav-icon">▦</span> Vue d'ensemble</button>
-        <button class="nav-button" data-view="plan"><span class="nav-icon">⌗</span> Plan interactif <span class="nav-tag">S11</span></button>
-        <button class="nav-button" data-view="mine"><span class="nav-icon">◇</span> Mes perches <span class="count-pill" id="nav-mine-count">0</span></button>
-        <button class="nav-button" data-view="review"><span class="nav-icon">◎</span> Recollement</button>
-        <button class="nav-button" data-view="messages"><span class="nav-icon">↗</span> Transmissions</button>
-        <button class="nav-button" data-view="settings"><span class="nav-icon">⚙</span> Préparation du plan</button>
-      </nav>
-      <div class="sidebar-bottom"><div class="side-lock">♧ <span>Prototype local, autonome</span></div><small>Aucune dépêche officielle émise.</small></div>
-    </aside>
-
-    <div class="main-shell">
-      <header class="topbar">
-        <div class="top-title"><span class="mobile-brand">PEC<span>.</span></span><span class="desktop-breadcrumb">PEC autonome <b>/</b> Protection électrique</span></div>
-        <div class="top-tools"><div class="connection-pill"><span class="connection-dot"></span> <span id="pwa-connection-label">Démo locale</span></div>
-          <button type="button" id="pwa-install" class="pwa-small-button" hidden aria-label="Installer PEC sur cet appareil">Installer</button>
-          <button type="button" id="pwa-update" class="pwa-small-button pwa-update-button" hidden aria-label="Mettre à jour PEC">Mettre à jour</button>
-          <label class="user-chooser"><span class="user-icon">◉</span><span class="sr-only">Utilisateur de démonstration</span><select id="actor-select" aria-label="Utilisateur de démonstration"><option value="chef">Responsable · A. Martin</option><option value="agent1">Terrain · S. Leroy</option><option value="agent2">Terrain · L. Bernard</option><option value="agent3">Terrain · M. Dubois</option></select><span class="chooser-arrow">⌄</span></label>
-        </div>
-      </header>
-
-      <main id="main-content">
-        <section class="warning-banner" aria-label="Avertissement"><span class="warning-icon">!</span><span><strong>DÉMONSTRATION — NE PAS UTILISER POUR UN CHANTIER RÉEL.</strong> Plan fictif sans données SNCF, positions illustratives, données locales non authentifiées. Ne chargez pas de documents réels. Les procédures et dépêches officielles restent obligatoires.</span><button type="button" id="warning-info" aria-label="En savoir plus">ⓘ</button></section>
-        <div class="coord-entry"><div><strong>Nouveau · Coordination des protections</strong><span>Déclarations des agents, recollement du responsable et ordre pose/retrait en simulation</span></div><a href="./coordination.html">Ouvrir la coordination ↗</a></div><div id="view-content" class="content-area"></div>
-      </main>
-      <footer class="page-footer">PEC · PWA 0.2.3 · Application indépendante · Future intégration à Journal de chantier <span>© 2026</span></footer>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>PEC · Protection électrique caténaire</title>
+    <meta name="theme-color" content="#12263c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/icon-192.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true">
+          <rect width="42" height="42" rx="11" fill="#39d4c0" />
+          <path d="M8 32V9h26M8 24 23 9M30 9v5M5 32h10" stroke="#12263c" stroke-width="2.6" fill="none" />
+          <path d="M29 14 18 26h7l-2 11 12-15h-7z" fill="#12263c" />
+        </svg>
+        <div>PEC<small>Protection électrique caténaire</small></div>
+      </div>
+      <nav id="tabs"></nav>
+      <div class="right">
+        <button id="connection"></button><button id="menu" aria-label="Menu et aide"></button>
+      </div>
+    </header>
+    <div id="warning">
+      <b>EXERCICE</b> <span>Données fictives uniquement · Aucune autorisation de travail</span
+      ><span id="sync"></span>
     </div>
-  </div>
-
-  <nav class="mobile-nav" aria-label="Navigation mobile">
-    <a href="./concepteur.html" class="mobile-design"><span>✎</span><small>Concevoir</small></a>
-    <button data-view="dashboard" class="active"><span>▦</span><small>Accueil</small></button>
-    <button data-view="plan"><span>⌗</span><small>Plan</small></button>
-    <button data-view="mine"><span>◇</span><small>Mes perches</small></button>
-    <button data-view="review"><span>◎</span><small>Recollement</small></button>
-    <button data-view="messages"><span>↗</span><small>Échanges</small></button>
-  </nav>
-  <div id="modal-root"></div>
-  <div id="toast-root" aria-live="polite" aria-atomic="true"></div>
-  <script src="core.js"></script>
-  <script src="app.js"></script>
-  <script src="pwa.js"></script>
-</body>
+    <div id="state" role="alert" hidden></div>
+    <main>
+      <div id="heading"></div>
+      <div class="desk">
+        <aside id="left"></aside>
+        <section id="studio">
+          <div id="tools"></div>
+          <div id="viewport">
+            <div id="paper">
+              <img id="background" alt="Fond du schéma" draggable="false" /><svg
+                id="overlay"
+                xmlns="http://www.w3.org/2000/svg"
+              ></svg>
+            </div>
+          </div>
+          <div id="hint"></div>
+          <div id="strip"></div>
+        </section>
+        <aside id="inspector"></aside>
+      </div>
+    </main>
+    <dialog id="modal"></dialog>
+    <div role="status" id="toast" hidden></div>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden />
+    <input type="file" id="json" accept=".json" hidden />
+    <button hidden id="pwa-install"></button><button hidden id="pwa-update"></button>
+    <script src="model.js"></script>
+    <script src="drawing.js"></script>
+    <script src="pwa.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>
