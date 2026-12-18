@@ -1,3 +1,7 @@
+# 0.5.0 — Dépêches d’exercice
+
+Quatre cadres reliés à la révision, au rang et aux repères du schéma. Registre horodaté, numéros donné et reçu, reformulation, vérification, désaccord, impression et export JSON. Fiches enrichies avec voie, support, PK, signalisation et observation de VAT simulée. Aucune donnée de chantier fournie. Les révisions déjà figées conservent le fonctionnement antérieur.
+
 # 0.4.1 — Correctif de démarrage et installation Chrome
 
 Les ressources portent un indice de version. Les anciens caches 0.3.0 et 0.4.0 sont retirés après préparation de la nouvelle version. Les brouillons et photos ne sont pas supprimés. Le bouton Installer PEC est accessible depuis le lien d’installation.

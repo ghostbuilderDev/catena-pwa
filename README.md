@@ -1,6 +1,6 @@
 # PEC — Protection électrique caténaire
 
-Version 0.4.1 • Atelier de conception et de coordination fictive • 18 décembre 2026
+Version 0.5.0 • Atelier de conception et de coordination fictive • 18 décembre 2026
 
 **Exercice uniquement.** Ne pas saisir de documents de chantier, identités, photos ou consignes réels. PEC ne valide ni une protection, ni une habilitation, ni un ordre. Les mentions « lu », « déclaré » et « relu » concernent des saisies dans une simulation.
 
@@ -15,6 +15,23 @@ Avec Node.js 24 installé, extraire tout le dossier et lancer `demarrer.cmd` sou
 5. Le responsable documente chaque changement de phase. Sélectionner un repère de la phase courante depuis la liste ou le plan. Le profil affecté déclare avec une image fictive. Le profil responsable relit la déclaration ou la refuse. Le refus suspend l’exercice. La liste Suivi des repères présente le détail par groupe.
 6. Pour tester la communication, écrire depuis un repère. Le profil destinataire reformule dans Échanges. L’émetteur compare le retour et le confirme. Un désaccord peut être consigné comme écart. Ni la lecture ni ce retour ne constituent un collationnement réglementaire.
 7. Le responsable consigne chaque réponse aux écarts, puis les agents relisent la révision. Pour changer le plan pendant l’exercice, interrompre celui-ci avec motif et figer une autre révision. Exporter le journal avant tout nouvel exercice. Seule la révision courante reste accessible par l’interface.
+
+## Registre de dépêches fictives
+
+En conception, **Dépêches** présente les quatre cadres. Pour les essayer, figer une nouvelle révision, faire lire le plan à chaque profil et passer à la phase de pose. Une ancienne révision reste dans son format initial. Exporter son journal avant de créer un nouvel exercice.
+
+Dans **Coordination → Dépêches**, le scénario simule le chargé de consignation avec le profil responsable et le responsable de perchage avec le profil affecté. Une fiche regroupe les repères du même rang et du même profil dans la phase. Les rôles, le regroupement, les contrôles de saisie et la séquence sont des choix de simulation sans valeur réglementaire.
+
+| Cadre | Émetteur simulé | Série suggérée |
+|---|---|---|
+| Autorisation de pose | Chargé de consignation | 1 à 20 |
+| Confirmation de pose | Responsable de perchage | 21 à 40 |
+| Autorisation de dépose | Chargé de consignation | 41 à 60 |
+| Confirmation de dépose | Responsable de perchage | 61 à 80 |
+
+L’émetteur saisit le texte et le numéro donné. Le destinataire ressaisit ce numéro, propose son numéro de retour et reformule. L’émetteur compare les textes et ressaisit le numéro reçu. PEC vérifie les chiffres. La comparaison du sens reste humaine. Les numéros donnés sont uniques par révision et les retours par destinataire, de 1 à 999999. Après épuisement d’une série, choisir un numéro fictif encore disponible. Un désaccord annule l’échange en cours et suspend la simulation. Les traces restent au registre.
+
+Toucher un numéro jaune dans la dépêche pour ouvrir la fiche. Pour chaque déclaration de pose, documenter une observation fictive de VAT dans le scénario. Après relecture de toutes les fiches du lot, une dépêche de confirmation devient disponible. Le rang suivant reste en attente des retours vérifiés. Les messages ordinaires ne complètent aucune dépêche. Le PDF de la révision et l’export JSON contiennent le registre. Les horodatages utilisent l’horloge de l’appareil local ou du serveur de test.
 
 ## Tester à plusieurs
 
@@ -43,6 +60,6 @@ Voir [l’analyse des règles et des écarts](docs/Analyse-PEC.md) et [l’archi
 
 ## Installation Android par Termux
  
-[Ouvrir PEC pour l’installer depuis Chrome](https://ghostbuilderdev.github.io/catena-pwa/index.html?installer=041). Termux reste facultatif.
+[Ouvrir PEC pour l’installer depuis Chrome](https://ghostbuilderdev.github.io/catena-pwa/index.html?installer=050). Termux reste facultatif.
 
-L’[application en ligne](https://ghostbuilderdev.github.io/catena-pwa/) utilise le stockage du navigateur. Le script installer-pec.sh télécharge [l’archive 0.4.1](PEC-0.4.1.zip), vérifie son SHA-256, conserve chaque installation dans un dossier distinct et ouvre la PWA publiée après détection de sa version. Le script ne déploie pas de service distant, ne transmet aucun plan et ne modifie aucun clone de travail. Les anciens raccourcis concepteur et coordination ouvrent la nouvelle interface. Fermer les anciennes fenêtres de la PWA après sauvegarde du travail pour activer le nouveau cache.
+L’[application en ligne](https://ghostbuilderdev.github.io/catena-pwa/) utilise le stockage du navigateur. Le script installer-pec.sh télécharge [l’archive 0.5.0](PEC-0.5.0.zip), vérifie son SHA-256, conserve chaque installation dans un dossier distinct et ouvre la PWA publiée après détection de sa version. Le script ne déploie pas de service distant, ne transmet aucun plan et ne modifie aucun clone de travail. Les anciens raccourcis concepteur et coordination ouvrent la nouvelle interface. Fermer les anciennes fenêtres de la PWA après sauvegarde du travail pour activer le nouveau cache.
