@@ -1,3 +1,7 @@
+# 0.4.1 — Correctif de démarrage et installation Chrome
+
+Les ressources portent un indice de version. Les anciens caches 0.3.0 et 0.4.0 sont retirés après préparation de la nouvelle version. Les brouillons et photos ne sont pas supprimés. Le bouton Installer PEC est accessible depuis le lien d’installation.
+
 # 0.4.0 — PEC
 
 Refonte autour du schéma, dessin vectoriel, PDF local, affectations et rangs indépendants, copie figée, échanges, gestion des écarts, serveur privé de simulation et tests. Voir README.md.

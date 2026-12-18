@@ -1,6 +1,6 @@
 # PEC — Protection électrique caténaire
 
-Version 0.4.0 • Atelier de conception et de coordination fictive • 18 décembre 2026
+Version 0.4.1 • Atelier de conception et de coordination fictive • 18 décembre 2026
 
 **Exercice uniquement.** Ne pas saisir de documents de chantier, identités, photos ou consignes réels. PEC ne valide ni une protection, ni une habilitation, ni un ordre. Les mentions « lu », « déclaré » et « relu » concernent des saisies dans une simulation.
 
@@ -42,5 +42,7 @@ Le dossier site contient la PWA statique, utilisable hors ligne après chargemen
 Voir [l’analyse des règles et des écarts](docs/Analyse-PEC.md) et [l’architecture cible](docs/ARCHITECTURE_PRODUCTION_SECURITÉ.md).
 
 ## Installation Android par Termux
+ 
+[Ouvrir PEC pour l’installer depuis Chrome](https://ghostbuilderdev.github.io/catena-pwa/index.html?installer=041). Termux reste facultatif.
 
-L’[application en ligne](https://ghostbuilderdev.github.io/catena-pwa/) utilise le stockage du navigateur. Le script installer-pec.sh télécharge [l’archive 0.4.0](PEC-0.4.0.zip), vérifie son SHA-256, conserve chaque installation dans un dossier distinct et ouvre la PWA publiée après détection de sa version. Le script ne déploie pas de service distant, ne transmet aucun plan et ne modifie aucun clone de travail. Les anciens raccourcis concepteur et coordination ouvrent la nouvelle interface. Fermer les anciennes fenêtres de la PWA après sauvegarde du travail pour activer le nouveau cache.
+L’[application en ligne](https://ghostbuilderdev.github.io/catena-pwa/) utilise le stockage du navigateur. Le script installer-pec.sh télécharge [l’archive 0.4.1](PEC-0.4.1.zip), vérifie son SHA-256, conserve chaque installation dans un dossier distinct et ouvre la PWA publiée après détection de sa version. Le script ne déploie pas de service distant, ne transmet aucun plan et ne modifie aucun clone de travail. Les anciens raccourcis concepteur et coordination ouvrent la nouvelle interface. Fermer les anciennes fenêtres de la PWA après sauvegarde du travail pour activer le nouveau cache.
