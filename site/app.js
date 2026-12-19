@@ -66,7 +66,7 @@ let draft,
   contrast = false;
 const agentsOf = (p) => Object.fromEntries(Object.entries(p.actors).filter(([a]) => a !== 'chef'));
 const getPoint = () => project.points.find((x) => x.id === selected);
-const demo = () => ({
+const basePlan = () => ({
   title: 'Faisceau Nord',
   line: 'Ligne école · V1 / V2',
   limits: 'S01 à S07',
@@ -100,6 +100,22 @@ const demo = () => ({
     return q;
   }),
 });
+function demo() {
+  const p = basePlan();
+  Object.assign(p, F.sample(p));
+  p.actors.chef = 'CTC école';
+  p.points[0].job.role = 'local';
+  p.points[2].pose = 4;
+  p.points[5].pose = 1;
+  p.points[5].agent = 'a';
+  p.points[0].pose = 3;
+  p.study.arrivals = 'Amont école;Aval école';
+  p.points[1].job.targets = 'Amont école';
+  p.points[5].job.targets = 'Aval école';
+  p.points[0].job.targets = 'Support école et élément associé';
+  for (const q of p.points) q.retrait = F.rankBack(p, q);
+  return p;
+}
 function toast(t) {
   if (dialog.open) {
     let box = dialog.querySelector('.alert.error');
@@ -260,6 +276,7 @@ function render() {
     .join('');
   $('connection').innerHTML = ico(key ? 'net' : 'pc') + (key ? (online ? 'Serveur' : 'Déconnecté') : 'Local');
   $('menu').innerHTML = ico('menu');
+  $('run').innerHTML = runBar();
   $('heading').innerHTML =
     `<div><div class="title"><h1>${esc(project.title)}</h1><span class="tag">${mode === 0 ? 'Brouillon' : 'Rév. ' + session.rev}</span>${mode === 0 ? icon('details', 'Modifier le dossier', 'edit') : ''}</div><div class="meta">${[project.line, project.limits, project.regime, project.ref].filter(Boolean).map(esc).join(' &nbsp; / &nbsp; ')}</div></div><div class="actions">${mode === 0 ? btn('new', 'Nouveau', 'plus') + btn('export', 'Exporter', 'out') + btn('publish', session && session.phase !== 'closed' ? 'Voir l’exercice' : 'Figer le plan', 'arrow', 'primary') : btn('dispatchBook', 'Dépêches', 'log', 'primary') + btn('report', 'Exporter', 'out') + btn('alert', 'Signaler un écart', 'warn', 'danger', session.phase === 'closed')}</div>`;
   document.body.className = ['editor', 'coord', 'journal'][mode];
@@ -326,6 +343,7 @@ function panel() {
  <div class="focus">${iconFor(q.type)}<div><strong>Repère ${esc(q.number)}</strong><small>${esc(LEGEND.find((l) => l.id === q.type).label)}</small></div></div>
  ${select('type', 'Connexion', Object.fromEntries(LEGEND.map((s, i) => [s.id, short[i]])), q.type)}
  <div class="pair">${input('number', 'Numéro', q.number, 12)}<label>Taille<div class="size">${icon('small', 'Diminuer', 'minus')}${Math.round(q.size * 100)}%${icon('big', 'Augmenter', 'plus')}</div></label></div>
+ ${btn('job-' + q.id, 'Fiche métier', 'edit', 'wide') + btn('sheet-' + q.id, 'Aperçu des contrôles', 'log', 'flat wide')}
  ${input('location', 'Localisation', q.location, 80)}
  <details class="dp-entry" ${q.track || q.support || q.pk || q.signal ? 'open' : ''}><summary>Voie, support, PK et signalisation</summary>
  ${input('track', 'Voie', q.track, 60)}${input('support', 'N° de support', q.support, 60)}${input('pk', 'PK', q.pk, 60)}${input('signal', 'Drapeau et lampe bleue', q.signal, 60)}</details>
@@ -341,6 +359,7 @@ $('inspector').onchange = (e) => {
     if (!k) return;
     change(() => {
       q[k] = ['pose', 'retrait'].includes(k) ? Number(e.target.value) : e.target.value.trim();
+      if (k === 'type') delete q.job;
       if (k === 'type' && q.type === 'volante') curve(q);
     });
   }
@@ -360,6 +379,7 @@ function details() {
           '': 'À préciser',
           '25 kV alternatif': '25 kV alternatif',
           '1 500 V continu': '1 500 V continu',
+          '2 × 25 kV alternatif': '2 × 25 kV alternatif',
           'Autre / mixte': 'Autre / mixte',
         },
         p.regime,
@@ -370,13 +390,13 @@ function details() {
         .map((a) =>
           input(
             'user' + a,
-            a === 'chef' ? 'Responsable' : 'Profil ' + a.toUpperCase(),
+            a === 'chef' ? 'Chargé de travaux' : 'Profil ' + a.toUpperCase(),
             p.actors[a] || '',
             48,
           ),
         )
         .join('') +
-      '</div><p>Laisser les profils inutilisés vides. Les clés serveur restent associées aux lettres des profils.</p>',
+      '</div><p>Un changement de régime réinitialise l’étude et les fiches du brouillon. Laisser les profils inutilisés vides. Les clés serveur restent associées aux lettres des profils.</p>',
     'Enregistrer',
     (f) => {
       const p = structuredClone(draft);
@@ -386,6 +406,12 @@ function details() {
           if (v.trim()) p.actors[k.slice(4)] = v.trim();
         } else p[k] = v.trim();
       }
+      if (p.regime !== draft.regime) {
+        delete p.study;
+        for (const q of p.points) delete q.job;
+      }
+      if (p.study)
+        for (const k of PEC.team) if (p.actors[k] !== draft.actors[k]) delete p.study.credentials?.[k];
       PEC.check(p, false);
       replace(p);
     },
@@ -394,7 +420,8 @@ function details() {
 function order() {
   modal(
     'Rangs et affectations',
-    '<p>Définir les deux ordres à partir du scénario d’exercice. Un rang commun désigne un groupe. Le numéro jaune reste indépendant.</p>' +
+    '<p>Définir les deux ordres à partir du scénario d’exercice. Un rang commun désigne un groupe. Le numéro jaune reste indépendant. La dépose suit les rangs inverses.</p>' +
+      btn('reverseRanks', 'Inverser les rangs de pose saisis', 'arrow', 'wide') +
       draft.points
         .map(
           (q, i) =>
@@ -413,6 +440,10 @@ function order() {
   );
 }
 const labels = {
+  trace: 'Contrôle déclaré',
+  repeatVAT: 'Reprise VAT',
+  participate: 'Retour individuel',
+  post: 'Revue de poste',
   sendDispatch: 'Émission de dépêche',
   receiveDispatch: 'Retour de dépêche',
   closeDispatch: 'Vérification du retour',
@@ -430,13 +461,7 @@ const labels = {
   reject: 'Déclaration refusée',
   cancel: 'Exercice interrompu',
 };
-const reference = {
-  brief: 'Référence fictive de l’attestation de fin de première étape',
-  pose: 'Référence fictive du bilan de pose',
-  work: 'Référence fictive de fin des travaux',
-  retrait: 'Référence fictive du bilan de retrait',
-  end: 'Référence fictive de l’avis de cessation',
-};
+const reference = F.references;
 const pointPlace = (q) =>
   [
     q.location,
@@ -448,7 +473,14 @@ const pointPlace = (q) =>
     .filter(Boolean)
     .join(' · ');
 const pointType = (q) => LEGEND.find((l) => l.id === q.type).label;
-const roleName = (k) => (k === 'chef' ? 'Chargé de consignation' : 'Responsable de perchage');
+const roleName = (k) =>
+  session?.protocol === 6
+    ? k === 'chef'
+      ? 'Chargé de travaux caténaires'
+      : 'Opérateur affecté'
+    : k === 'chef'
+      ? 'Chargé de consignation'
+      : 'Responsable de perchage';
 const profile = (k) => esc(project.actors[k]) + ' · ' + roleName(k);
 const headNotice = '<div class="ex-note">EXERCICE · Aucune autorisation réelle</div>';
 const numberField = (k, label, v = '') =>
@@ -478,6 +510,13 @@ function dispatchTrace(d) {
 function dispatchBook() {
   const s = mode ? session : null;
   let body = headNotice;
+  if (s && s.protocol !== 6)
+    return modal(
+      'Dépêches',
+      headNotice +
+        '<p>Ancienne révision. Exporter son registre par le menu Exporter.</p>' +
+        btn('logexport', 'Journal et dépêches', 'out', 'wide'),
+    );
   if (s && !s.dispatches)
     return modal(
       'Dépêches',
@@ -532,9 +571,7 @@ function dispatchBook() {
     .map(([code, t]) => {
       const list = s?.dispatches.filter((d) => d.code === code).reverse() || [];
       const direction =
-        code[0] === 'A'
-          ? 'Chargé de consignation → Responsable de perchage'
-          : 'Responsable de perchage → Chargé de consignation';
+        code[0] === 'A' ? 'Chargé de travaux → Opérateur affecté' : 'Opérateur affecté → Chargé de travaux';
       return `<details class="dp-entry" ${!s ? 'open' : ''}><summary>${t.label} ${s ? '(' + list.length + ')' : ''}</summary><small>${direction}</small><small>Série suggérée · ${t.start} à ${t.start + 19}</small>
    ${list.map((d) => `<article><small>#${d.seq} · ${dispatchStatus(d)}</small>${dispatchInfo(d, true)}${dispatchTrace(d)}</article>`).join('')}</details>`;
     })
@@ -649,12 +686,41 @@ function teamPanel() {
     people = PEC.agents(s),
     left = people.filter((a) => !s.read.includes(a)),
     open = s.log.filter((e) => e.kind === 'message' && !s.log.some((a) => a.confirmed === e.seq));
-  const disabled = !!s.alert || !!left.length || !!PEC.pending(s).length || !!open.length;
+  const disabled =
+    s.protocol !== 6 ||
+    PEC.more(s).length ||
+    (s.phase === 'work' && !s.posts?.length) ||
+    !!s.alert ||
+    !!left.length ||
+    !!PEC.pending(s).length ||
+    !!open.length;
   return `<h2>Équipe</h2>${key ? `<p>Profil serveur · ${esc(project.actors[who])}</p>` : select('who', 'Simuler le profil', Object.fromEntries(['chef', ...people].map((a) => [a, project.actors[a]])), who)}
  <h3>Révision ${s.rev} · ${PEC.phases[s.phase]}</h3>
  ${s.alert ? `<div class="alert">Suspendu · ${esc(s.alert.text)}</div>${chief && !closed ? btn('resolve', 'Consigner la réponse', '', 'wide') : ''}` : ''}
  ${people.map((a) => `<div class="member"><span>${esc(project.actors[a])}</span><b>${s.read.includes(a) ? 'Lu' : 'À lire'}</b></div>`).join('')}
  ${!closed && !chief && !s.read.includes(who) ? btn('read', 'Confirmer la lecture', 'check', 'primary wide', !!s.alert) : ''}
+ ${
+   !closed && !s.alert && !left.length && s.protocol === 6
+     ? (chief && s.phase === 'work'
+         ? btn('post', 'Revue de poste (' + s.posts.length + ')', 'plus', 'wide')
+         : '') +
+       (PEC.more(s).includes(who)
+         ? btn(
+             'participate',
+             s.phase === 'meeting' ? 'Confirmer le briefing' : 'Confirmer le rassemblement',
+             'check',
+             'primary wide',
+           )
+         : '') +
+       (PEC.more(s).length
+         ? '<p>Retours attendus · ' +
+           PEC.more(s)
+             .map((k) => esc(project.actors[k]))
+             .join(', ') +
+           '</p>'
+         : '')
+     : ''
+ }
  ${!closed && chief ? btn('next', 'Phase suivante', 'arrow', 'primary wide', disabled) + `<p>${s.alert ? 'Écart en attente' : left.length ? left.length + ' lecture(s) manquante(s)' : PEC.pending(s).length ? PEC.pending(s).length + ' fiche(s) en attente' : open.length ? 'Échange à confirmer' : esc(reference[s.phase])}</p>` : ''}
  ${
    s.dispatches && PEC.batches(s).length && !left.length && !s.alert
@@ -681,9 +747,22 @@ function agentPanel(q) {
   if (!q) return '<h2>Fiche du repère</h2><p>Choisir un numéro sur le schéma.</p>';
   const r = PEC.record(s, q),
     chief = who === 'chef',
-    active = PEC.eligible(s, q) && !s.alert && PEC.agents(s).every((a) => s.read.includes(a));
+    active =
+      s.protocol === 6 && PEC.eligible(s, q) && !s.alert && PEC.agents(s).every((a) => s.read.includes(a));
   let html = `<h2>Repère ${esc(q.number)}</h2><div class="focus">${iconFor(q.type)}<div><strong>${esc(pointPlace(q))}</strong><small>${esc(LEGEND.find((l) => l.id === q.type).label)}</small></div></div>
  <p>Agent · <b>${esc(project.actors[q.agent])}</b></p><p>Pose G${q.pose} &nbsp; / &nbsp; Retrait G${q.retrait}</p><p>${esc(q.note)}</p>`;
+  if (s.protocol === 6) {
+    const count = F.steps(project, q, s.phase).length,
+      done = PEC.traces(s, q).length;
+    html += btn(
+      'sheet-' + q.id,
+      (active && !chief && who === q.agent && !r ? 'Ma fiche' : 'Voir la fiche') +
+        (count ? ' · ' + done + '/' + count : ''),
+      'log',
+      'primary wide',
+    );
+    if (count) html += '<progress value="' + done + '" max="' + count + '"></progress>';
+  }
   if (Number.isFinite(PEC.rank(s))) html += `<h3>Groupe suivi · G${PEC.rank(s)}</h3>`;
   if (s.dispatches && ['pose', 'retrait'].includes(s.phase)) {
     const d = PEC.ticket(s, q, true) || PEC.ticket(s, q);
@@ -700,7 +779,7 @@ function agentPanel(q) {
     html +=
       btn('review', 'Consigner la relecture', 'check', 'primary wide') +
       btn('reject', 'Refuser et suspendre', '', 'danger wide');
-  else if (active && who === q.agent && !r)
+  else if (active && who === q.agent && !r && PEC.traces(s, q).length === F.steps(project, q, s.phase).length)
     html += btn('declare', 'Déclarer · ' + s.phase, 'edit', 'primary wide');
   else if (!r)
     html +=
@@ -708,7 +787,9 @@ function agentPanel(q) {
       (!s.read.includes(who) && !chief
         ? 'Lire cette révision et confirmer sa lecture.'
         : active
-          ? 'Déclaration attendue du profil affecté.'
+          ? who === q.agent
+            ? 'Ouvrir la fiche pour consigner les contrôles.'
+            : 'Déclaration attendue du profil affecté.'
           : 'Saisie indisponible pour cette phase ou ce groupe.') +
       '</p>';
   return (
@@ -749,6 +830,7 @@ function publish() {
       '<p>' +
         esc(e.message) +
         '</p>' +
+        btn('board', 'Préparer les fiches', 'plan', 'primary wide') +
         btn('details', 'Dossier et équipe', 'edit', 'wide') +
         btn('order', 'Rangs et affectations', 'team', 'wide'),
     );
@@ -760,22 +842,23 @@ function publish() {
     'Créer l’exercice',
     async (f) => {
       who = 'chef';
-      await act({ kind: 'publish', plan: draft, text: f.text });
+      await act({ kind: 'publish', protocol: 6, plan: draft, text: f.text });
       page(1);
     },
   );
 }
 function actionDialog(kind, seq) {
+  if (['next', 'post', 'participate'].includes(kind)) return openRecord(kind);
   const s = session,
     q = getPoint(),
-    byPoint = ['declare', 'review', 'reject', 'message', 'alert'].includes(kind),
+    byPoint = ['declare', 'review', 'reject', 'message', 'alert', 'repeatVAT'].includes(kind),
     id = byPoint ? q?.id : undefined;
   const original = s.log.find((e) => e.seq === seq);
   const recipient = Object.fromEntries(
     ['chef', ...PEC.agents(s)].filter((k) => k !== who).map((k) => [k, project.actors[k]]),
   );
   const field = {
-    next: reference[s.phase],
+    repeatVAT: 'Motif de la nouvelle série de VAT',
     resolve: 'Réponse du responsable · nouvelle lecture requise',
     cancel: 'Motif de l’interruption',
     alert: 'Écart constaté · avertir aussi par le canal prévu',
@@ -794,13 +877,13 @@ function actionDialog(kind, seq) {
  ${kind === 'read' ? '<p>Je confirme avoir lu le plan d’exercice et mes affectations. Cette lecture ne vaut pas autorisation.</p>' : ''}
  ${original ? '<p>#' + seq + ' · ' + esc(original.text) + '</p>' : ''}
  ${field ? `<label>${esc(field)}<textarea name="text" required maxlength="500"></textarea></label>` : ''}
- ${kind === 'declare' && s.dispatches && s.phase === 'pose' ? input('vat', 'Observation de VAT fictive par repère', '', 120) : ''}
+ ${kind === 'declare' ? '<p>Compte rendu différé · photo fictive hors manipulation. Le contenu de l’image n’est pas vérifié.</p>' : ''}
  ${kind === 'declare' ? '<label>Photo fictive (obligatoire)<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required></label>' : ''}
  ${kind === 'next' ? '<p>Étape de simulation suivante · ' + PEC.phases[Object.keys(PEC.phases)[Object.keys(PEC.phases).indexOf(s.phase) + 1]] + '. Aucune instruction terrain.</p>' : ''}
  ${kind === 'alert' ? '<p class="alert">PEC ne donne pas l’alerte sur le réseau ferroviaire. Si la connexion est perdue, ce signalement ne sera pas transmis.</p>' : ''}`,
     'Enregistrer',
     async (f) => {
-      let a = { kind, id, seq, text: f.text, to: f.to, vat: f.vat };
+      let a = { kind, id, seq, text: f.text, to: f.to };
       if (f.photo) a.photo = await raster(f.photo, 640, true);
       if (s.version !== session?.version) {
         dialog.close();
@@ -846,9 +929,11 @@ async function refresh() {
       banner();
       if (!v.unchanged) {
         if (dialog.open && (v.state?.alert || v.state?.rev !== session?.rev)) dialog.close();
-        const openBook=dialog.open && dialog.querySelector('.dp-entry') && mode!==0;
+        const openBook = dialog.open && dialog.querySelector('h2')?.textContent === 'Dépêches' && mode !== 0;
+        const openBoard = dialog.open && dialog.querySelector('.run-phase') && mode !== 0;
         adopt(v.state);
-        if(openBook && session)dispatchBook();
+        if (openBook && session) dispatchBook();
+        if (openBoard && session) board();
         if (v.state?.alert) toast('Écart signalé · exercice suspendu');
       }
       $('connection').innerHTML = ico('net') + 'Serveur';
@@ -897,7 +982,8 @@ async function act(a) {
     adopt(s);
     toast(key ? 'Enregistré sur le serveur' : 'Enregistré sur cet appareil');
   } catch (e) {
-    if (key && !e.code) {
+    if (key && [401, 403].includes(e.code)) lost(e);
+    if (key && (!e.code || e.code >= 500)) {
       lost(e);
       dialog.close();
       throw Error('État incertain. Vérifier le journal après reconnexion avant tout nouvel envoi.');
@@ -1071,7 +1157,7 @@ $('file').onchange = async (e) => {
       'Remplacer le fond',
       '<p>Les repères et traits seront retirés du brouillon pour éviter de les reporter sur un autre fond. Le document importé est une image non calibrée. Vérifier la lisibilité et conserver la source.</p>',
       'Remplacer',
-      () => replace({ ...draft, ...data, marks: [], points: [] }),
+      () => replace({ ...draft, ...data, study: undefined, marks: [], points: [] }),
     );
   } catch (e) {
     toast(e.message);
@@ -1102,7 +1188,7 @@ $('json').onchange = async (e) => {
             p.paper === 'portrait' ? 1 / Math.SQRT2 : p.paper === 'landscape' ? Math.SQRT2 : p.imageRatio;
           if (Math.abs(ratio - bg.ratio) > 0.01) throw Error('Le format du fond ne correspond pas au plan.');
           replace({
-            ...demo(),
+            ...basePlan(),
             ...bg,
             title: 'Reprise du plan',
             line: '',
@@ -1121,7 +1207,7 @@ $('json').onchange = async (e) => {
 };
 function menu() {
   modal(
-    'PEC · 0.5.0',
+    'PEC · 0.6.0',
     `<p>Protection électrique caténaire · outil de conception et d’exercice. Données fictives uniquement.</p>
  ${btn('connect', key ? 'Session serveur' : 'Connexion au serveur', 'net', 'wide')}${btn('install', 'Installer l’application', 'pc', 'wide')}${!$('pwa-update').hidden ? btn('update', 'Actualiser PEC', 'out', 'wide') : ''}
  ${btn('guide', 'Guide de prise en main', 'log', 'wide')}${mode === 0 ? btn('demo', 'Charger le scénario école', 'plan', 'wide') : btn('png', 'Exporter le plan figé', 'out', 'wide')}
@@ -1136,6 +1222,11 @@ const actions = {
   undo: () => swap(undo, redo),
   redo: () => swap(redo, undo),
   details,
+  board,
+  study: studyForm,
+  sources: referencesPanel,
+  history: () =>
+    modal('Historique de la révision', fieldNote + (reviewLog() || '<p>Aucun contrôle enregistré.</p>')),
   dispatchBook,
   order,
   publish,
@@ -1194,7 +1285,7 @@ const actions = {
       'Créer',
       (f) =>
         replace({
-          ...demo(),
+          ...basePlan(),
           title: f.title.trim(),
           bg: 'blank',
           source: 'Feuille blanche',
@@ -1243,6 +1334,12 @@ const actions = {
           points: project.points,
           dispatches: session.dispatches,
           dispatchTypes: PEC.dispatchTypes,
+          regime: project.regime,
+          study: project.study,
+          protocol: session.protocol,
+          proofs: session.proofs,
+          traces: session.traces,
+          posts: session.posts,
           events: session.log,
         },
         null,
@@ -1264,16 +1361,28 @@ const actions = {
   guide: () =>
     modal(
       'Essayer PEC',
-      '<h3>1 · Concevoir</h3><p>Choisir un symbole, toucher le plan, déplacer son numéro et modifier la fiche. Pour créer un schéma vierge, choisir Nouveau puis Trait ou Texte. Organiser permet de saisir les deux ordres.</p><h3>2 · Figer</h3><p>Relire le scénario, inscrire une référence fictive et figer une copie. En local, passer sur chacun des profils affectés pour confirmer la lecture puis revenir au responsable.</p><h3>3 · Simuler</h3><p>Le responsable documente chaque changement de phase. Pour le groupe en cours, chaque agent dépose une observation et une photo fictive. Le responsable effectue une relecture distincte. Un écart suspend le suivi et impose une nouvelle lecture après traitement.</p><h3>4 · Échanger</h3><p>Écrire sur un repère puis changer de profil pour reformuler le message. L’émetteur compare le retour au message initial et le confirme. Exporter le journal avant de créer une autre révision. Aucun ordre réel ne doit transiter dans PEC.</p>',
+      '<h3>1 · Concevoir</h3><p>Choisir un symbole, toucher le plan, déplacer son numéro et modifier la fiche. Pour créer un schéma vierge, choisir Nouveau puis Trait ou Texte. Préparer ouvre l’étude, les titres et les fiches métier. Organiser permet d’inverser les rangs de dépose.</p><h3>2 · Figer</h3><p>Relire le scénario, inscrire une référence fictive et figer une copie. En local, passer sur chacun des profils affectés pour confirmer la lecture puis revenir au responsable.</p><h3>3 · Simuler</h3><p>Le responsable documente chaque changement de phase. Ouvrir Pilotage puis les dépêches. Pour le groupe en cours, chaque profil affecté complète sa fiche dans Mes tâches, puis dépose une observation et une photo fictive. Le responsable effectue une relecture distincte. Un écart suspend le suivi et impose une nouvelle lecture après traitement.</p><h3>4 · Échanger</h3><p>Écrire sur un repère puis changer de profil pour reformuler le message. L’émetteur compare le retour au message initial et le confirme. Exporter le journal avant de créer une autre révision. Aucun ordre réel ne doit transiter dans PEC.</p>',
     ),
 };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b || b.disabled) return;
   const a = b.dataset.act;
+  if (a === 'reverseRanks' && mode === 0) {
+    const inputs = draft.points.map((q, i) => Number(dialog.querySelector('[name=p' + i + ']').value));
+    const sorted = [...new Set(inputs)].sort((a, b) => b - a);
+    inputs.forEach((v, i) => (dialog.querySelector('[name=r' + i + ']').value = sorted.indexOf(v) + 1));
+    return;
+  }
   if (dialog.open) dialog.close();
   try {
-    if (Object.hasOwn(actions, a)) await actions[a]();
+    if (a.startsWith('job-') && mode === 0) editJob(draft.points.find((q) => q.id === a.slice(4)));
+    else if (/^(sheet|poseSheet|backSheet)-/.test(a))
+      sheet(
+        project.points.find((q) => q.id === a.slice(a.indexOf('-') + 1)),
+        a.startsWith('backSheet') ? 'retrait' : a.startsWith('poseSheet') ? 'pose' : undefined,
+      );
+    else if (Object.hasOwn(actions, a)) await actions[a]();
     else if (/^(dispatch|dpVoid|dpSwitch)-/.test(a)) dispatchForm(a);
     else if (a.startsWith('dpPoint-')) {
       page(1);
@@ -1408,7 +1517,7 @@ async function printPlan() {
          .join('') +
        '</tr>',
    )
-   .join('')}</tbody></table>${mode ? dispatchTable(session) : ''}`;
+   .join('')}</tbody></table>${mode ? dispatchTable(session) + printChecks(session) : ''}`;
   document.body.append(el);
   try {
     if (el.querySelector('img')) await el.querySelector('img').decode();

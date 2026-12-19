@@ -1,13 +1,17 @@
 /* PEC – règles documentaires de l'exercice, partagées par le client et le serveur. */
 'use strict';
 const PEC = (() => {
+  const field = typeof module !== 'undefined' ? require('./field.js') : PECField;
   const types = ['feeder', 'support', 'volante', 'encadrement', 'self', 'rail'];
   const phases = {
-    brief: 'Lecture du plan',
+    brief: 'Dossier et demande A',
+    attest: 'Notification B',
     pose: 'Déclarations de pose',
-    work: 'Suivi des travaux',
-    retrait: 'Déclarations de retrait',
-    end: 'Bilan',
+    meeting: 'Briefing collectif',
+    work: 'Suivi des postes',
+    finish: 'Rassemblement',
+    retrait: 'Dépose et inventaire',
+    end: 'Retour de l’exploitant',
     closed: 'Exercice clos',
   };
   const team = ['chef', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -93,6 +97,10 @@ const PEC = (() => {
         req(Number.isInteger(q[k]) && q[k] > 0 && q[k] <= 999, 'Rang attendu entre 1 et 999.');
       if (ready)
         req(q.agent && str(q.location, 80), 'Compléter le lieu et l’agent du repère ' + q.number + '.');
+    }
+    if (ready) {
+      const problems = field.issues(p);
+      req(!problems.length, problems[0]?.msg);
     }
     return true;
   }
@@ -211,12 +219,15 @@ const PEC = (() => {
       d.closed = { by, time, seq };
     }
   }
+  const traces = (s, q) => s.traces?.[s.phase + '-' + q.id] || [];
+  const more = (s) => (field.receipts(s) ? agents(s).filter((k) => !s.present?.includes(k)) : []);
   function apply(old, a, by, time = new Date().toISOString()) {
     const chief = by === 'chef',
       kind = a.kind;
     let s = old ? structuredClone(old) : null;
     if (kind === 'publish') {
       req(chief && (!s || s.phase === 'closed'), 'Un exercice est encore ouvert.');
+      req(a.protocol === 6, 'Actualiser PEC pour créer une nouvelle révision.');
       check(a.plan);
       req(str(a.text, 500), 'Référence de revue requise.');
       s = {
@@ -225,6 +236,11 @@ const PEC = (() => {
         plan: structuredClone(a.plan),
         phase: 'brief',
         read: [],
+        protocol: 6,
+        traces: {},
+        present: [],
+        posts: [],
+        proofs: {},
         records: {},
         dispatches: [],
         alert: null,
@@ -232,6 +248,10 @@ const PEC = (() => {
         log: [],
       };
     } else req(s && (chief || agents(s).includes(by)), 'Profil non affecté.');
+    req(
+      s.protocol === 6 || ['cancel', 'alert'].includes(kind),
+      'Ancienne simulation en consultation. Exporter le journal puis interrompre cet exercice.',
+    );
     const q = s.plan.points.find((x) => x.id === a.id),
       phase = s.phase;
     const event = {
@@ -256,6 +276,9 @@ const PEC = (() => {
       event.incident = s.alert.seq;
       s.alert = s.queue?.shift() || null;
       s.read = [];
+      s.present = [];
+      if (phase === 'work') s.posts = [];
+      for (const point of s.plan.points) if (!record(s, point)) delete s.traces[phase + '-' + point.id];
     } else if (kind === 'message') {
       req(phase !== 'closed');
       reason();
@@ -301,6 +324,14 @@ const PEC = (() => {
         );
         if (['sendDispatch', 'receiveDispatch', 'closeDispatch', 'dispute'].includes(kind)) {
           dispatch(s, a, by, event);
+        } else if (kind === 'participate') {
+          req(!chief && field.receipts(s) && !s.present.includes(by));
+          reason();
+          s.present.push(by);
+        } else if (kind === 'post') {
+          req(chief && phase === 'work' && a.checked === true);
+          reason();
+          s.posts.push({ by, time, text: event.text, seq: s.version + 1 });
         } else if (kind === 'next') {
           req(chief && phase !== 'closed' && !pending(s).length, 'Fiches ou dépêches en attente.');
           req(
@@ -308,12 +339,60 @@ const PEC = (() => {
             'Il reste des échanges non confirmés.',
           );
           reason();
+          req(!more(s).length, 'Retours individuels attendus.');
+          req(phase !== 'work' || s.posts.length, 'Revue de poste à consigner.');
+          const gate = field.gates(s);
+          req(
+            gate.length &&
+              gate.every((g) => (g.input ? str(a.answers?.[g.id], 120) : a.answers?.[g.id] === true)),
+            'Revue incomplète.',
+          );
+          event.answers = Object.fromEntries(gate.map((g) => [g.id, a.answers[g.id]]));
+          s.proofs[phase] = { ref: event.text, answers: event.answers, time, by, seq: s.version + 1 };
+          s.present = [];
           s.phase = Object.keys(phases)[Object.keys(phases).indexOf(phase) + 1];
           event.toPhase = s.phase;
         } else {
           req(q && eligible(s, q), 'Repère hors du groupe en cours.');
           let r = record(s, q);
-          if (kind === 'declare') {
+          const sequence = field.steps(s.plan, q, phase),
+            key = phase + '-' + q.id,
+            done = traces(s, q);
+          if (kind === 'trace') {
+            req(q.agent === by && !r && a.checked === true);
+            const t = sequence[done.length];
+            req(t && t.id === a.code, 'Contrôle hors séquence ou fiche déjà complète.');
+            if (t.input) req(str(a.text, 120), 'Référence du matériel à renseigner.');
+            event.step = t.id;
+            event.text = t.label + (t.input ? ' · ' + a.text.trim() : '');
+            (s.traces[key] ??= []).push({
+              id: t.id,
+              label: t.label,
+              time,
+              by,
+              ref: t.ref,
+              seq: s.version + 1,
+              value: t.input ? a.text.trim() : '',
+            });
+          } else if (kind === 'repeatVAT') {
+            req(phase === 'pose' && q.agent === by && !r);
+            const start = sequence.findIndex((t) => t.id === 'pre0');
+            req(
+              start >= 0 &&
+                done.length > start &&
+                done.slice(start).every((t) => /^(pre|vat|after)[0-9]+$/.test(t.id)),
+              'Reprise VAT indisponible à cette étape.',
+            );
+            reason();
+            event.replaced = done.slice(start).map((t) => t.seq);
+            s.traces[key] = done.slice(0, start);
+          } else if (kind === 'declare') {
+            req(
+              sequence.length &&
+                sequence.length === done.length &&
+                sequence.every((t, i) => t.id === done[i].id),
+              'Fiche de contrôle incomplète.',
+            );
             req(q.agent === by && !r);
             reason();
             req(
@@ -322,10 +401,11 @@ const PEC = (() => {
                 /^data:image\/jpeg;base64,\/[9]j\/[a-zA-Z0-9+/=]+$/.test(a.photo),
               'Photo JPEG requise (taille limitée).',
             );
-            if (s.dispatches && phase === 'pose') {
-              req(str(a.vat, 120), 'Observation de VAT fictive requise.');
-              event.vat = a.vat.trim();
-            }
+            if (phase === 'pose')
+              event.vat = done
+                .filter((t) => /^vat\d+/.test(t.id))
+                .map((t) => t.label)
+                .join(' / ');
             s.records[phase + '-' + q.id] = {
               by,
               time,
@@ -339,9 +419,12 @@ const PEC = (() => {
             reason();
             if (kind === 'review') {
               r.reviewed = true;
+              r.reviewTime = time;
+              r.reviewer = by;
               r.review = event.text;
             } else {
               delete s.records[phase + '-' + q.id];
+              delete s.traces[key];
               s.alert = { ...event, seq: s.version + 1 };
             }
           }
@@ -354,6 +437,9 @@ const PEC = (() => {
     return s;
   }
   return {
+    field,
+    traces,
+    more,
     types,
     phases,
     team,

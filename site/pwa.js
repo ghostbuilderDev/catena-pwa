@@ -1,4 +1,4 @@
-/* PEC 0.5.0 — Installation proposée uniquement à la demande de l’utilisateur. */
+/* PEC 0.6.0 — Installation proposée uniquement à la demande de l’utilisateur. */
 (() => {
   'use strict';
   const panel = document.getElementById('install-panel');
@@ -52,7 +52,7 @@
   setTimeout(() => {
     if (boot.hidden) return;
     boot.firstChild.textContent = 'Chargement incomplet. Vérifie ta connexion puis ';
-    boot.querySelector('a').href = './index.html?installer=050&relancer=' + Date.now();
+    boot.querySelector('a').href = './index.html?installer=060&relancer=' + Date.now();
   }, 8000);
   if (!isSecureContext || !('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).then(reg => {

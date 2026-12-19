@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>PEC · Protection électrique caténaire</title>
     <meta name="theme-color" content="#12263c" />
-    <link rel="manifest" href="manifest.webmanifest?v=050" />
-    <link rel="icon" href="assets/icon-192.png?v=050" />
-    <link rel="stylesheet" href="styles.css?v=050" />
+    <link rel="manifest" href="manifest.webmanifest?v=060" />
+    <link rel="icon" href="assets/icon-192.png?v=060" />
+    <link rel="stylesheet" href="styles.css?v=060" />
   </head>
   <body>
     <header>
@@ -29,7 +29,7 @@
       ><span id="sync"></span>
     </div>
     <section id="install-panel" hidden aria-label="Installation de PEC">
-      <div><strong>PEC 0.5.0</strong><small>Application d’exercice</small></div>
+      <div><strong>PEC 0.6.0</strong><small>Application d’exercice</small></div>
       <button id="pwa-install" type="button" class="primary">Installer PEC</button>
       <button type="button" id="hide-install" aria-label="Masquer l’installation">×</button>
     </section>
@@ -41,10 +41,11 @@
         <button class="primary wide">Fermer</button>
       </form>
     </dialog>
-    <div id="boot-state" role="status">Ouverture de PEC… <a href="./index.html?installer=050&amp;relancer=1">Relancer</a></div>
+    <div id="boot-state" role="status">Ouverture de PEC… <a href="./index.html?installer=060&amp;relancer=1">Relancer</a></div>
     <div id="state" role="alert" hidden></div>
     <main>
       <div id="heading"></div>
+      <div id="run"></div>
       <div class="desk">
         <aside id="left"></aside>
         <section id="studio">
@@ -68,9 +69,11 @@
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden />
     <input type="file" id="json" accept=".json" hidden />
     <button hidden id="pwa-update"></button>
-    <script src="model.js?v=050"></script>
-    <script src="drawing.js?v=050"></script>
-    <script src="pwa.js?v=050"></script>
-    <script src="app.js?v=050"></script>
+    <script src="field.js?v=060"></script>
+    <script src="model.js?v=060"></script>
+    <script src="drawing.js?v=060"></script>
+    <script src="pwa.js?v=060"></script>
+    <script src="workbench.js?v=060"></script>
+    <script src="app.js?v=060"></script>
   </body>
 </html>
