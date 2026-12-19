@@ -1,6 +1,6 @@
 # PEC — Protection électrique caténaire
 
-Version 0.5.0 • Atelier de conception et de coordination fictive • 18 décembre 2026
+Version 0.6.0 • Atelier de conception et de coordination fictive • 19 décembre 2026
 
 **Exercice uniquement.** Ne pas saisir de documents de chantier, identités, photos ou consignes réels. PEC ne valide ni une protection, ni une habilitation, ni un ordre. Les mentions « lu », « déclaré » et « relu » concernent des saisies dans une simulation.
 
@@ -8,30 +8,17 @@ Version 0.5.0 • Atelier de conception et de coordination fictive • 18 décem
 
 Avec Node.js 24 installé, extraire tout le dossier et lancer `demarrer.cmd` sous Windows ou `sh demarrer.sh` sous Linux, macOS ou Termux. Aucune dépendance npm à installer. Lancer ensuite [PEC sur cet appareil](http://127.0.0.1:8787). Le menu permet d’installer la PWA si le navigateur le propose. Garder le serveur ouvert pour les essais synchronisés.
 
-1. Le plan fictif « Faisceau Nord » contient les six symboles d’origine. Sélectionner une étiquette ou un symbole, les déplacer séparément et ajuster les deux extrémités de la connexion volante. Choisir **Organiser** pour comparer les rangs de pose, de retrait et les agents.
-2. Pour repartir de zéro, exporter le brouillon JSON puis choisir **Nouveau**. Les outils Trait et Texte créent le fond du dessin. Un trait utilise deux points. Les tracés peuvent être retirés individuellement. Image ou PDF remplace le fond et retire les anciens repères après confirmation. Chaque page PDF sélectionnée est rasterisée. Contrôler le rendu et conserver le document original.
-3. Le crayon du titre ouvre les métadonnées et les noms fictifs. Compléter le lieu, l’agent et les deux rangs de chaque repère. Les rangs initiaux sont de simples valeurs d’édition, à réviser individuellement. Exporter le plan en JSON pour le reprendre, en PNG pour le dessin, ou par impression PDF pour le tableau des deux ordres.
-4. **Figer le plan** crée la copie de coordination. Inscrire une référence fictive. Dans le sélecteur de simulation, choisir Agent A puis Agent B, confirmer chaque lecture, puis revenir au responsable. Les modifications ultérieures du brouillon restent distinctes.
-5. Le responsable documente chaque changement de phase. Sélectionner un repère de la phase courante depuis la liste ou le plan. Le profil affecté déclare avec une image fictive. Le profil responsable relit la déclaration ou la refuse. Le refus suspend l’exercice. La liste Suivi des repères présente le détail par groupe.
-6. Pour tester la communication, écrire depuis un repère. Le profil destinataire reformule dans Échanges. L’émetteur compare le retour et le confirme. Un désaccord peut être consigné comme écart. Ni la lecture ni ce retour ne constituent un collationnement réglementaire.
-7. Le responsable consigne chaque réponse aux écarts, puis les agents relisent la révision. Pour changer le plan pendant l’exercice, interrompre celui-ci avec motif et figer une autre révision. Exporter le journal avant tout nouvel exercice. Seule la révision courante reste accessible par l’interface.
+## Préparer puis essayer un parcours
 
-## Registre de dépêches fictives
+La [matrice de recette](PEC-Recette-0.6.0.md) précise les références, les limites et les questions à poser à un responsable métier.
 
-En conception, **Dépêches** présente les quatre cadres. Pour les essayer, figer une nouvelle révision, faire lire le plan à chaque profil et passer à la phase de pose. Une ancienne révision reste dans son format initial. Exporter son journal avant de créer un nouvel exercice.
-
-Dans **Coordination → Dépêches**, le scénario simule le chargé de consignation avec le profil responsable et le responsable de perchage avec le profil affecté. Une fiche regroupe les repères du même rang et du même profil dans la phase. Les rôles, le regroupement, les contrôles de saisie et la séquence sont des choix de simulation sans valeur réglementaire.
-
-| Cadre | Émetteur simulé | Série suggérée |
-|---|---|---|
-| Autorisation de pose | Chargé de consignation | 1 à 20 |
-| Confirmation de pose | Responsable de perchage | 21 à 40 |
-| Autorisation de dépose | Chargé de consignation | 41 à 60 |
-| Confirmation de dépose | Responsable de perchage | 61 à 80 |
-
-L’émetteur saisit le texte et le numéro donné. Le destinataire ressaisit ce numéro, propose son numéro de retour et reformule. L’émetteur compare les textes et ressaisit le numéro reçu. PEC vérifie les chiffres. La comparaison du sens reste humaine. Les numéros donnés sont uniques par révision et les retours par destinataire, de 1 à 999999. Après épuisement d’une série, choisir un numéro fictif encore disponible. Un désaccord annule l’échange en cours et suspend la simulation. Les traces restent au registre.
-
-Toucher un numéro jaune dans la dépêche pour ouvrir la fiche. Pour chaque déclaration de pose, documenter une observation fictive de VAT dans le scénario. Après relecture de toutes les fiches du lot, une dépêche de confirmation devient disponible. Le rang suivant reste en attente des retours vérifiés. Les messages ordinaires ne complètent aucune dépêche. Le PDF de la révision et l’export JSON contiennent le registre. Les horodatages utilisent l’horloge de l’appareil local ou du serveur de test.
+1. Partir du scénario **Faisceau Nord** ou charger un plan fictif. **Préparer** regroupe le dossier, l’étude, les titres déclarés et les fiches. Chaque numéro conserve ses propriétés, son symbole, son emplacement et son agent. Le bouton **Aperçu** montre l’ordre de pose et de dépose. Le changement de régime réinitialise les champs spécifiques du brouillon.
+2. En saisie libre, indiquer les arrivées séparées par un point-virgule et reprendre chaque libellé dans les éléments de VAT d’au moins une fiche d’encadrement. **Organiser** permet d’inverser les rangs de pose avant enregistrement. Relire les groupes de tâches simultanées.
+3. **Figer le plan** crée une révision. Simuler la lecture de chaque agent dans le sélecteur d’équipe, puis revenir au chargé de travaux. **Pilotage** donne accès aux revues du dossier et de la notification. Les références A, B et C restent des saisies d’exercice.
+4. Dans **Coordination → Dépêches**, enregistrer les échanges fictifs. L’émetteur choisit un numéro donné et un texte. Le destinataire ressaisit ce numéro, affecte son numéro de retour et reformule. L’émetteur contrôle le texte et ressaisit le numéro reçu. Les séries indicatives vont de 1 à 20, 21 à 40, 41 à 60 et 61 à 80 pour les deux échanges de pose puis de dépose. Les numéros donnés sont uniques dans la révision, les retours par destinataire. La messagerie libre reste indépendante.
+5. Le profil de l’exécutant ouvre **Mes tâches** et sa fiche. L’ensemble des contrôles est consultable à l’avance. Les confirmations portent sur des gestes simulés, à distance de toute manipulation. Une reprise motivée de la VAT est possible avant les prises. Un doute suspend la simulation. Après traitement, les agents doivent relire le plan et les fiches sans compte rendu sont à reprendre. Une photo fictive accompagne chaque compte rendu de pose et de dépose. Le chargé de travaux relit ou refuse la déclaration avant la dépêche de confirmation.
+6. Simuler le briefing, consigner une revue à chaque poste et déplacement, rassembler les retours de fin, puis documenter les retraits et le bilan. L’application n’adresse aucun ordre à l’exploitant.
+7. Exporter le journal JSON sans photos et la fiche imprimable avant tout changement de révision. Les anciennes simulations 0.4 et 0.5 sont accessibles en consultation. Exporter puis interrompre la précédente si elle est encore ouverte. Un ancien brouillon peut être complété dans **Préparer**. Pour essayer l’exemple neuf, sauvegarder le brouillon puis ouvrir **Menu → Charger le scénario école**.
 
 ## Tester à plusieurs
 
@@ -50,16 +37,16 @@ Le format PEC 0.4 contient le fond. Les anciens exports du concepteur 0.2.x prod
 Le dossier site contient la PWA statique, utilisable hors ligne après chargement du cache. GitHub Pages ne peut exécuter le serveur Node. Le workflow inclus publie uniquement site sur un futur push de main si Pages est configuré. Le serveur d’exercice se lance séparément et sert lui-même cette même interface.
 
 - `site/drawing.js` conserve le rendu SVG des symboles et les mouvements de la V0.3.
-- `site/model.js` regroupe les contrôles métier de simulation utilisés des deux côtés.
+- `site/field.js` contient les trames de simulation et `site/workbench.js` les écrans de suivi.\n- `site/model.js` regroupe les contrôles métier de simulation utilisés des deux côtés.
 - `site/app.js` gère les vues, le stockage local, les exports et la synchronisation.
 - `server.cjs` gère les profils, les conflits et les transactions SQLite.
 - PDF.js 5.4.624 est embarqué localement avec sa licence Apache 2.0 dans site/pdfjs. Le rendu de certaines polices, PDF complexes ou chiffrés peut échouer. Limite d’entrée de 20 Mo, fond converti à 3 200 pixels au maximum. Aucun étalonnage.
-- Lancer `npm test` pour les contrôles du modèle, du serveur et des ressources. Pour la recette graphique, installer Playwright Python avec Chromium et lancer `python tests/browser.py`. La variable CHROME peut indiquer un exécutable de test.
+- Lancer `npm test` pour les contrôles du modèle, du serveur et des ressources. Pour la recette graphique, installer Playwright Python avec Chromium et lancer `python tests/browser.py` puis `python tests/mobile.py`. La variable CHROME peut indiquer un exécutable de test.
 
 Voir [l’analyse des règles et des écarts](docs/Analyse-PEC.md) et [l’architecture cible](docs/ARCHITECTURE_PRODUCTION_SECURITÉ.md).
 
 ## Installation Android par Termux
  
-[Ouvrir PEC pour l’installer depuis Chrome](https://ghostbuilderdev.github.io/catena-pwa/index.html?installer=050). Termux reste facultatif.
+[Ouvrir PEC pour l’installer depuis Chrome](https://ghostbuilderdev.github.io/catena-pwa/index.html?installer=060). Termux reste facultatif.
 
-L’[application en ligne](https://ghostbuilderdev.github.io/catena-pwa/) utilise le stockage du navigateur. Le script installer-pec.sh télécharge [l’archive 0.5.0](PEC-0.5.0.zip), vérifie son SHA-256, conserve chaque installation dans un dossier distinct et ouvre la PWA publiée après détection de sa version. Le script ne déploie pas de service distant, ne transmet aucun plan et ne modifie aucun clone de travail. Les anciens raccourcis concepteur et coordination ouvrent la nouvelle interface. Fermer les anciennes fenêtres de la PWA après sauvegarde du travail pour activer le nouveau cache.
+L’[application en ligne](https://ghostbuilderdev.github.io/catena-pwa/) utilise le stockage du navigateur. Le script installer-pec.sh télécharge [l’archive 0.6.0](PEC-0.6.0.zip), vérifie son SHA-256, conserve chaque installation dans un dossier distinct et ouvre la PWA publiée après détection de sa version. Le script ne déploie pas de service distant, ne transmet aucun plan et ne modifie aucun clone de travail. Les anciens raccourcis concepteur et coordination ouvrent la nouvelle interface. Fermer les anciennes fenêtres de la PWA après sauvegarde du travail pour activer le nouveau cache.

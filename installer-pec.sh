@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# PEC 0.5.0 • installation de l'exercice dans un répertoire privé de Termux.
+# PEC 0.6.0 • installation de l'exercice dans un répertoire privé de Termux.
 set -euo pipefail
 umask 077
 cd "$HOME"
@@ -13,27 +13,27 @@ base="$HOME/.local/share/pec"
 mkdir -p "$base/versions"
 tmp=$(mktemp -d "$base/.tmp-XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
-file=PEC-0.5.0.zip
-hash=f4a5af13f8ccb32dd12529f924de9df328e2a809b61c2e748e76ed6152d6709f
+file=PEC-0.6.0.zip
+hash=4f3000e0af396492c7c68ecce299d9873a0f542fd76e814813bb9eaf8019a423
 site=https://ghostbuilderdev.github.io/catena-pwa/
-echo "Téléchargement de PEC 0.5.0 depuis GitHub…"
+echo "Téléchargement de PEC 0.6.0 depuis GitHub…"
 curl --proto '=https' --proto-redir '=https' -fLsS --retry 3 --connect-timeout 15 --max-time 100 -o "$tmp/$file" "https://raw.githubusercontent.com/ghostbuilderDev/catena-pwa/main/$file"
 (cd "$tmp" && printf '%s  %s\n' "$hash" "$file" | sha256sum -c - && unzip -tq "$file" && unzip -q "$file")
 test -s "$tmp/PEC/site/index.html"
-grep -qF 'pec-pwa-0.5.0-studio' "$tmp/PEC/site/sw.js"
+grep -qF 'pec-pwa-0.6.0-studio' "$tmp/PEC/site/sw.js"
 if [ -e "$base/actuel" ] && [ ! -L "$base/actuel" ]; then
   echo "Un dossier personnel existe à l’emplacement prévu. Aucun remplacement." >&2
   exit 1
 fi
-version=$(mktemp -d "$base/versions/0.5.0-XXXXXXXX")
+version=$(mktemp -d "$base/versions/0.6.0-XXXXXXXX")
 mv "$tmp/$file" "$tmp/PEC" "$version/"
 ln -s "$version/PEC" "$tmp/nouveau"
 mv -Tf "$tmp/nouveau" "$base/actuel"
 printf 'Installation terminée.\nZIP conservé dans %s/%s\nCode disponible dans %s/actuel\n' "$version" "$file" "$base"
 echo "Exercice uniquement. Aucune autorisation de travail."
-if curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 25 -o "$tmp/sw" "${site}sw.js?v=050" && grep -qF 'pec-pwa-0.5.0-studio' "$tmp/sw"; then
-  echo "PEC 0.5.0 vérifié sur $site"
-  if command -v termux-open-url >/dev/null; then termux-open-url "${site}?v=050" || echo "Ouvrir $site"; fi
+if curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 25 -o "$tmp/sw" "${site}sw.js?v=060" && grep -qF 'pec-pwa-0.6.0-studio' "$tmp/sw"; then
+  echo "PEC 0.6.0 vérifié sur $site"
+  if command -v termux-open-url >/dev/null; then termux-open-url "${site}?v=060" || echo "Ouvrir $site"; fi
 else
   echo "ZIP installé. Version en ligne non confirmée. Vérifier $site après la publication."
 fi

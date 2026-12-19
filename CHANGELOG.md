@@ -1,3 +1,7 @@
+# 0.6.0 — Fiches de contrôle par repère
+
+Préparation, étude, habilitations simulées, rôles séparés, gestion des arrivées et variantes de montage. Neuf phases avec les retours individuels, le suivi des postes, les contrôles de VAT, la dépose inverse et les revues. Dépêches internes, journal des étapes, justificatifs fictifs, suspension et contrôle des accès sur serveur privé. Anciennes révisions en consultation. Voir la matrice de recette pour les cas hors périmètre.
+
 # 0.5.0 — Dépêches d’exercice
 
 Quatre cadres reliés à la révision, au rang et aux repères du schéma. Registre horodaté, numéros donné et reçu, reformulation, vérification, désaccord, impression et export JSON. Fiches enrichies avec voie, support, PK, signalisation et observation de VAT simulée. Aucune donnée de chantier fournie. Les révisions déjà figées conservent le fonctionnement antérieur.
