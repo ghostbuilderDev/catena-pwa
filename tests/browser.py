@@ -55,11 +55,26 @@ def run():
      p.wait_for_selector('dialog[open]',timeout=8000);submit(p)
      assert p.evaluate("draft.source.includes('p. 1')");click(p,'undo')
      assert p.locator('[data-marker]').count()==6
+    def gate(p):
+     click(p,'next')
+     for checkbox in p.locator('dialog input[type=checkbox]').all():checkbox.check()
+     for field in p.locator('dialog input[type=text]').all():field.fill('Exercice')
+     submit(p)
+    def fillSheet(p):
+     click(p,'point-p-5');click(p,'sheet-p-5')
+     assert p.locator('dialog .step-focus').is_visible()
+     for _ in range(24):
+      if p.locator('dialog [data-act=declare]').count():break
+      if p.locator('dialog [name=detail]').count():p.locator('dialog [name=detail]').fill('VAT fictive')
+      ver=p.evaluate('session.version')
+      p.locator('dialog button[type=submit]').click()
+      until(p,'session.version>'+str(ver),3000)
+     assert p.locator('dialog [data-act=declare]').count()
     p=new()
     editor(p);publish(p)
     for k in ['a','b']:
      p.locator('[name=who]').select_option(k);click(p,'read');submit(p)
-    p.locator('[name=who]').select_option('chef');click(p,'next');submit(p,'Exercice 01')
+    p.locator('[name=who]').select_option('chef');gate(p);gate(p)
     def exchange(p,code,given,received,sender,recipient):
      def switch(k):
       p.locator('[name=who]').select_option(k);click(p,'dispatchBook')
@@ -75,8 +90,8 @@ def run():
      p.locator('[name=echo]').fill(received);p.locator('dialog input[type=checkbox]').check();submit(p)
      assert p.evaluate("!!session.dispatches.at(-1).closed")
     exchange(p,'AP','1','31','chef','a')
-    p.locator('[name=who]').select_option('a');click(p,'declare');p.locator('[name=vat]').fill('Fictif');p.locator('input[name=photo]').set_input_files('site/assets/icon-192.png');submit(p,'Test image')
-    p.locator('[name=who]').select_option('chef');click(p,'review');submit(p,'Relecture')
+    p.locator('[name=who]').select_option('a');fillSheet(p);click(p,'declare');p.locator('input[name=photo]').set_input_files('site/assets/icon-192.png');submit(p,'Test image')
+    p.locator('[name=who]').select_option('chef');click(p,'point-p-5');click(p,'review');submit(p,'Relecture')
     exchange(p,'CP','21','62','a','chef')
     p.locator('[name=who]').select_option('chef')
     click(p,'report');click(p,'print');until(p,'window.printed===8',2000)
@@ -86,6 +101,13 @@ def run():
     m=new(url,390);assert m.evaluate("document.body.scrollWidth")<=390
     click(m,'dispatchBook');assert m.locator('dialog summary').count()==4
     assert m.evaluate('dialog.scrollWidth<=dialog.clientWidth')
+    click(m,'close')
+    click(m,'board')
+    assert m.locator('dialog .task-row').count()==6
+    m.locator('dialog [data-act=sheet-p-0]').click()
+    assert m.locator('dialog li').count()>8
+    click(m,'backSheet-p-0')
+    assert m.locator('dialog li').count()>3
     click(m,'close')
     click(m,'add-support');m.locator('#overlay').tap(position={'x':200,'y':90})
     assert m.locator('[data-marker]').count()==7
@@ -103,7 +125,7 @@ def run():
     click(r,'messages');click(r,'confirm-4');submit(r);assert r.evaluate('session.log[0].kind')=='confirm'
     other=new();connect(other,'b');click(other,'read');submit(other)
     until(r,'session.read.includes("b")',timeout=6500)
-    click(r,'next');submit(r,'Exercice')
+    gate(r);gate(r)
     until(a,'session.phase==="pose"',timeout=6500)
     click(a,'dispatchBook')
     click(r,'dispatchBook');r.locator('dialog [data-act^="dispatch-"][data-act$="-a"]').click();submit(r,'Exercice A')
@@ -114,8 +136,11 @@ def run():
     click(r,'dispatchBook');r.locator('dialog [data-act^="dispatch-"][data-act$="-a"]').click()
     r.locator('[name=echo]').fill('36');r.locator('dialog input[type=checkbox]').check();submit(r)
     until(a,'!!session.dispatches[0].closed',timeout=6500)
-    click(a,'dispatchBook');a.locator('[data-act=dpPoint-p-0]:visible').first.click()
-    assert a.locator('[data-act=declare]').is_visible()
+    click(a,'dispatchBook');a.locator('[data-act=dpPoint-p-5]:visible').first.click()
+    assert not a.locator('[data-act=declare]').count()
+    fillSheet(a)
+    click(a,'close')
+    until(r,'session.traces["pose-p-5"]?.length===PEC.field.steps(project,project.points[5],"pose").length',timeout=6500)
     print('Dépêche sur serveur, reformulation, retour et repère OK')
     a.context.set_offline(True)
     until(a,'!online',timeout=6500)

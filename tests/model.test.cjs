@@ -5,7 +5,7 @@ const plan = {
   title: 'EX',
   line: 'A',
   limits: 'B',
-  regime: 'Test',
+  regime: '25 kV alternatif',
   ref: 'Exemple',
   channel: 'Test',
   actors: { chef: 'R', a: 'A', b: 'B' },
@@ -18,7 +18,7 @@ const plan = {
     number: String(i + 1),
     id: 'p' + i,
     pose: i < 2 ? 1 : 2,
-    retrait: i ? 1 : 2,
+    retrait: i < 2 ? 2 : 1,
     note: '',
     location: 'Secteur ' + i,
     x: 10,
@@ -26,16 +26,20 @@ const plan = {
     lx: 20,
     ly: 20,
     size: 1,
-    type: 'rail',
+    type: i < 2 ? 'encadrement' : 'rail',
   })),
 };
+if (P.field) Object.assign(plan, P.field.sample(plan));
+const answers = (s) => Object.fromEntries(P.field.gates(s).map((g) => [g.id, g.input ? 'test' : true]));
 const step = (s, kind, by = 'chef', i, extra = {}) =>
   P.apply(
     s,
     {
       kind,
       text: 'Exercice',
-      vat: 'Observation simulée',
+      ...(kind === 'publish' && { protocol: 6 }),
+      ...(kind === 'next' && P.field && s && s.phase !== 'closed' && { answers: answers(s) }),
+      ...(!P.field && { vat: 'Observation simulée' }),
       id: i == null ? undefined : 'p' + i,
       photo: 'data:image/jpeg;base64,/9j/AAAA',
       ...extra,
@@ -43,7 +47,50 @@ const step = (s, kind, by = 'chef', i, extra = {}) =>
     by,
   );
 const initial = () => step(null, 'publish', 'chef', null, { plan });
-const start = () => step(step(step(initial(), 'read', 'a'), 'read', 'b'), 'next');
+function reachPose(s) {
+  for (const by of P.agents(s)) s = step(s, 'read', by);
+  s = step(s, 'next');
+  if (P.field) {
+    assert.equal(s.phase, 'attest');
+    s = step(s, 'next');
+  }
+  assert.equal(s.phase, 'pose');
+  return s;
+}
+const start = () => reachPose(initial());
+function trace(s, i) {
+  if (!P.field) return s;
+  const q = s.plan.points[i];
+  for (const t of P.field.steps(s.plan, q, s.phase))
+    s = step(s, 'trace', q.agent, i, { code: t.id, checked: true, text: t.input ? 'TEST' : '' });
+  return s;
+}
+function afterBatch(s) {
+  const placing = s.phase === 'pose';
+  s = step(s, 'next');
+  if (P.field && placing) {
+    for (const phase of ['meeting', 'work', 'finish']) {
+      assert.equal(s.phase, phase);
+      assert.throws(() => step(s, 'next'));
+      if (phase === 'work') {
+        assert.throws(() => step(s, 'post', 'a', null, { checked: true }));
+        assert.throws(() => step(s, 'post', 'chef', null, { checked: false }));
+        s = step(s, 'post', 'chef', null, { text: 'ici', checked: true });
+      } else {
+        assert.throws(() => step(s, 'participate', 'chef'));
+        for (const by of P.agents(s)) {
+          assert.throws(() => step(s, 'next'));
+          s = step(s, 'participate', by);
+          assert.throws(() => step(s, 'participate', by));
+        }
+      }
+      s = step(s, 'next');
+    }
+    assert.equal(s.phase, 'retrait');
+    return s;
+  }
+  return step(s, 'next');
+}
 function exchange(s, agent) {
   if (!s.dispatches) return s;
   const b = P.batches(s).find((b) => b.agent === agent);
@@ -82,7 +129,7 @@ test('Révision figée, profils et lecture', () => {
   assert.throws(() => step(step(step(s, 'read', 'a'), 'read', 'b'), 'next', 'a'));
 });
 test('Groupe, affectation, photo et contrôle distinct', () => {
-  const s = ready();
+  const s = trace(ready(), 0);
   assert.throws(() => step(s, 'declare', 'a', 2));
   assert.throws(() => step(s, 'declare', 'b', 0));
   assert.throws(() => step(s, 'declare', 'a', 0, { photo: '' }));
@@ -92,7 +139,7 @@ test('Groupe, affectation, photo et contrôle distinct', () => {
   assert.throws(() => step(d, 'next'));
 });
 test('Écart et refus suspendent, imposent une nouvelle lecture', () => {
-  let s = step(step(ready(), 'declare', 'a', 0), 'reject', 'chef', 0);
+  let s = step(step(trace(ready(), 0), 'declare', 'a', 0), 'reject', 'chef', 0);
   assert.ok(s.alert);
   assert.throws(() => step(s, 'declare', 'a', 0));
   assert.throws(() => step(s, 'resolve', 'a'));
@@ -111,9 +158,9 @@ test('Retour de message lié à son destinataire', () => {
   assert.throws(() => step(s, 'next'));
   assert.throws(() => step(s, 'confirm', 'a', null, { seq: s.version }));
   s = step(s, 'confirm', 'chef', null, { seq: s.version });
-  assert.equal(step(s, 'next').phase, 'pose');
+  assert.equal(step(s, 'next').phase, P.field ? 'attest' : 'pose');
 });
-test('Deux séquences indépendantes, clôture, aucune reprise implicite', () => {
+test('Pose, dépose en ordre inverse, clôture et absence de reprise implicite', () => {
   let s = start();
   for (const arr of [
     [1, 0, 2],
@@ -122,11 +169,11 @@ test('Deux séquences indépendantes, clôture, aucune reprise implicite', () =>
     for (const i of arr) {
       const by = plan.points[i].agent;
       s = exchange(s, by);
-      s = step(step(s, 'declare', by, i), 'review', 'chef', i);
+      s = step(step(trace(s, i), 'declare', by, i), 'review', 'chef', i);
       if (s.dispatches) assert.throws(() => step(s, 'next'));
       s = exchange(s, by);
     }
-    s = step(step(s, 'next'), 'next');
+    s = afterBatch(s);
   }
   assert.equal(s.phase, 'closed');
   assert.throws(() => step(s, 'next'));
@@ -176,14 +223,15 @@ test('Registre · plusieurs repères, quatre sens et ordre des phases', { skip: 
   p.points[1].number = "X'";
   p.points[1].agent = 'a';
   p.points[1].retrait = 2;
-  let s = step(step(step(null, 'publish', 'chef', null, { plan: p }), 'read', 'a'), 'next');
+  if (P.field) Object.assign(p, P.field.sample(p));
+  let s = reachPose(step(null, 'publish', 'chef', null, { plan: p }));
   for (let i = 0; i < 2; i++) {
     s = exchange(s, 'a');
     assert.deepEqual(s.dispatches.at(-1).ids, ['p0', 'p1']);
-    for (const id of [1, 0]) s = step(step(s, 'declare', 'a', id), 'review', 'chef', id);
+    for (const id of [1, 0]) s = step(step(trace(s, id), 'declare', 'a', id), 'review', 'chef', id);
     assert.throws(() => step(s, 'next'));
     s = exchange(s, 'a');
-    s = step(step(s, 'next'), 'next');
+    s = afterBatch(s);
   }
   assert.deepEqual(
     s.dispatches.map((d) => [d.code, d.given, d.from, d.to]),
